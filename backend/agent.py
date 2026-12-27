@@ -129,16 +129,23 @@ class AgentInferenceError(RuntimeError):
 def _parse_openrouter_intent_response(response: Any) -> IntentAnalysis:
     """Parse JSON text from models that don't support response-format forcing."""
     content = getattr(response, "content", response)
+    if isinstance(content, dict):
+        if content.get("type") == "text" and isinstance(content.get("text"), str):
+            content = content["text"]
     if isinstance(content, list):
         text_parts = []
         for block in content:
             if isinstance(block, str):
                 text_parts.append(block)
             elif isinstance(block, dict) and block.get("type") == "text":
-                text_parts.append(str(block.get("text", "")))
+                block_text = block.get("text")
+                if isinstance(block_text, str):
+                    text_parts.append(block_text)
             elif getattr(block, "type", None) == "text":
-                text_parts.append(str(getattr(block, "text", "")))
-        content = "".join(text_parts)
+                block_text = getattr(block, "text", None)
+                if isinstance(block_text, str):
+                    text_parts.append(block_text)
+        content = "\n".join(text_parts)
     if not isinstance(content, str) or not content.strip():
         raise ValueError("OpenRouter returned an empty or non-text response")
 
@@ -205,6 +212,73 @@ def _parse_openrouter_intent_response(response: Any) -> IntentAnalysis:
     return validate_payload(payload)
 
 
+def _deterministic_intent(
+    message: str,
+    user: User,
+    pending_action: dict[str, Any] | None = None,
+) -> IntentAnalysis | None:
+    """Recover only explicit, low-risk intent classes when a model response fails."""
+    decision = _explicit_confirmation(message)
+    if pending_action and decision is not None:
+        return IntentAnalysis(confirmed=decision, declined=not decision)
+
+    normalized = " ".join(message.casefold().split())
+    if re.fullmatch(
+        r"(?:show|view|open|check) (?:my )?cart|what(?:'s| is) in my cart|cart",
+        normalized,
+    ):
+        return IntentAnalysis(intent="cart_view")
+
+    blocked_action = re.search(
+        r"\b(?:order|buy|purchase|add|remove|delete|update|cancel|track|checkout)\b",
+        normalized,
+    )
+    if blocked_action:
+        return None
+
+    menu_request = re.search(
+        r"\b(?:show|view|open|check|get|see)\b.*\bmenu\b|\bmenu\b.*\b(?:please|now)\b",
+        normalized,
+    )
+    if menu_request:
+        restaurant_name = None
+        match = re.search(
+            r"\bmenu\s+(?:for|at|of)\s+([^,.!?]+)", message, re.IGNORECASE
+        )
+        if not match:
+            match = re.search(
+                r"\b(?:at|from)\s+([^,.!?]+?)\s+menu\b",
+                message,
+                re.IGNORECASE,
+            )
+        if match:
+            restaurant_name = match.group(1).strip().removesuffix(" please").strip()
+        return IntentAnalysis(intent="menu_search", restaurant_name=restaurant_name)
+
+    restaurant_request = re.search(
+        r"^\s*(?:find|search(?:\s+for)?|show|list|browse|look\s+for)\b.*\brestaurants?\b",
+        normalized,
+    )
+    if restaurant_request:
+        city = None
+        city_match = re.search(
+            r"\b(?:in|around|near)\s+([A-Za-z][A-Za-z .'-]*?)"
+            r"(?=\s+(?:within|under|below|less than|at most|up to|with|for)\b|[,?.!]|$)",
+            message,
+            re.IGNORECASE,
+        )
+        if city_match:
+            candidate = city_match.group(1).strip()
+            if candidate.casefold() not in {"me", "here", "my area", "my city"}:
+                city = candidate
+        return IntentAnalysis(
+            intent="restaurant_search",
+            city=city,
+            max_total=_explicit_budget(message),
+        )
+    return None
+
+
 def _llm_classifier() -> IntentClassifier:
     provider = os.getenv("TWIGGY_LLM_PROVIDER", "ollama").strip().casefold()
     if provider not in {"ollama", "openrouter"}:
@@ -267,6 +341,11 @@ def _llm_classifier() -> IntentClassifier:
     model = ChatOpenAI(
         **model_options,
     )
+    openrouter_model = (
+        model.bind(response_format={"type": "json_object"})
+        if provider == "openrouter"
+        else None
+    )
     parser = (
         model.with_structured_output(IntentAnalysis, method="json_mode")
         if provider == "ollama"
@@ -325,7 +404,7 @@ def _llm_classifier() -> IntentClassifier:
             if provider == "ollama":
                 return parser.invoke(messages)
             try:
-                response = model.invoke(messages)
+                response = openrouter_model.invoke(messages)
                 return _parse_openrouter_intent_response(response)
             except (ValidationError, ValueError):
                 logger.warning(
@@ -343,7 +422,23 @@ def _llm_classifier() -> IntentClassifier:
                         + ' Example: {"intent":"recommendation","quantity":1}.',
                     )
                 ]
-                return _parse_openrouter_intent_response(model.invoke(retry_messages))
+                try:
+                    return _parse_openrouter_intent_response(
+                        openrouter_model.invoke(retry_messages)
+                    )
+                except (ValidationError, ValueError):
+                    fallback = _deterministic_intent(
+                        message, user, pending_action=pending_action
+                    )
+                    if fallback is not None:
+                        logger.warning(
+                            "OpenRouter response remained invalid; using deterministic safe intent provider=%s model=%s intent=%s",
+                            provider,
+                            model_name,
+                            fallback.intent,
+                        )
+                        return fallback
+                    raise
         except Exception as exc:
             status_code = getattr(exc, "status_code", None)
             error_name = type(exc).__name__.casefold()

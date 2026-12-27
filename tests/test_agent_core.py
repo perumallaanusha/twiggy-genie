@@ -14,6 +14,7 @@ from backend.agent import (
     AgentModelUnavailable,
     AgentProviderUnavailable,
     IntentAnalysis,
+    _deterministic_intent,
     _parse_openrouter_intent_response,
     _run_action,
     build_agent,
@@ -729,6 +730,10 @@ class AgentCoreContracts(unittest.TestCase):
             def __init__(self, **kwargs):
                 captured.update(kwargs)
 
+            def bind(self, **kwargs):
+                captured["bound_request_options"] = kwargs
+                return self
+
             def with_structured_output(self, schema, **kwargs):
                 return self
 
@@ -757,6 +762,10 @@ class AgentCoreContracts(unittest.TestCase):
             def __init__(self, **kwargs):
                 captured.update(kwargs)
 
+            def bind(self, **kwargs):
+                captured["bound_request_options"] = kwargs
+                return self
+
             def with_structured_output(self, schema, **kwargs):
                 raise AssertionError("OpenRouter free models must not be forced into JSON mode")
 
@@ -782,6 +791,10 @@ class AgentCoreContracts(unittest.TestCase):
         self.assertEqual(captured["api_key"], "test-openrouter-key")
         self.assertEqual(captured["model"], "test/provider-model")
         self.assertEqual(captured["timeout"], 42)
+        self.assertEqual(
+            captured["bound_request_options"],
+            {"response_format": {"type": "json_object"}},
+        )
         self.assertNotIn("extra_body", captured)
         result = classifier("recommend a dish", self.user)
         self.assertIsInstance(result, IntentAnalysis)
@@ -794,6 +807,10 @@ class AgentCoreContracts(unittest.TestCase):
         class FakeModel:
             def __init__(self, **kwargs):
                 captured.update(kwargs)
+
+            def bind(self, **kwargs):
+                captured["bound_request_options"] = kwargs
+                return self
 
             def with_structured_output(self, schema, **kwargs):
                 raise AssertionError("OpenRouter free models must not be forced into JSON mode")
@@ -811,6 +828,10 @@ class AgentCoreContracts(unittest.TestCase):
         self.assertTrue(callable(classifier))
         self.assertEqual(captured["model"], "openrouter/free")
         self.assertEqual(captured["base_url"], "https://openrouter.ai/api/v1")
+        self.assertEqual(
+            captured["bound_request_options"]["response_format"],
+            {"type": "json_object"},
+        )
         self.assertNotIn("extra_body", captured)
         self.assertEqual(classifier("recommend dinner", self.user).intent, "recommendation")
 
@@ -821,6 +842,29 @@ class AgentCoreContracts(unittest.TestCase):
         self.assertIsInstance(result, IntentAnalysis)
         self.assertEqual(result.intent, "recommendation")
         self.assertEqual(result.quantity, 2)
+
+    def test_openrouter_json_parser_accepts_text_content_blocks(self):
+        class Message:
+            content = [
+                {"type": "reasoning", "text": "ignored"},
+                {"type": "text", "text": '{"intent":"cart_view"}'},
+            ]
+
+        result = _parse_openrouter_intent_response(Message())
+        self.assertEqual(result.intent, "cart_view")
+
+    def test_openrouter_json_parser_rejects_empty_and_unexpected_responses(self):
+        class EmptyMessage:
+            content = None
+            tool_calls = [{"name": "unexpected_tool", "args": {}}]
+
+        class ToolOnlyMessage:
+            content = [{"type": "tool_use", "name": "unexpected_tool"}]
+
+        for response in ("", EmptyMessage(), ToolOnlyMessage(), {"unexpected": "shape"}):
+            with self.subTest(response=type(response).__name__):
+                with self.assertRaises(ValueError):
+                    _parse_openrouter_intent_response(response)
 
     def test_openrouter_json_parser_accepts_markdown_fenced_json(self):
         result = _parse_openrouter_intent_response(
@@ -843,6 +887,9 @@ class AgentCoreContracts(unittest.TestCase):
         class InvalidJsonModel:
             def __init__(self, **kwargs):
                 pass
+
+            def bind(self, **kwargs):
+                return self
 
             def with_structured_output(self, schema, **kwargs):
                 raise AssertionError("OpenRouter should use JSON text validation")
@@ -885,6 +932,9 @@ class AgentCoreContracts(unittest.TestCase):
                 self.calls = 0
                 instances.append(self)
 
+            def bind(self, **kwargs):
+                return self
+
             def with_structured_output(self, schema, **kwargs):
                 raise AssertionError("OpenRouter must validate plain JSON responses")
 
@@ -907,6 +957,78 @@ class AgentCoreContracts(unittest.TestCase):
         self.assertEqual(result.intent, "recommendation")
         self.assertEqual(result.dish_query, "vegetarian dinner")
 
+    def test_openrouter_uses_deterministic_fallback_for_clear_restaurant_search(self):
+        class InvalidModel:
+            def __init__(self, **kwargs):
+                self.calls = 0
+
+            def bind(self, **kwargs):
+                return self
+
+            def invoke(self, messages):
+                self.calls += 1
+                return "I cannot provide valid JSON right now."
+
+        instances = []
+
+        def create_model(**kwargs):
+            instance = InvalidModel(**kwargs)
+            instances.append(instance)
+            return instance
+
+        with patch.dict(
+            "os.environ",
+            {"TWIGGY_LLM_PROVIDER": "openrouter", "TWIGGY_LLM_API_KEY": "test-key"},
+            clear=True,
+        ):
+            with patch("langchain_openai.ChatOpenAI", create_model):
+                classifier = _llm_classifier()
+                result = classifier(
+                    "Find vegetarian restaurants in Bengaluru within my ₹500 budget.",
+                    self.user,
+                )
+        self.assertEqual(result.intent, "restaurant_search")
+        self.assertEqual(result.city, "Bengaluru")
+        self.assertEqual(result.max_total, 500)
+        self.assertEqual(instances[0].calls, 2)
+
+    def test_deterministic_fallback_is_limited_to_clear_non_mutating_intents(self):
+        self.assertEqual(
+            _deterministic_intent("show my cart", self.user).intent,
+            "cart_view",
+        )
+        menu = _deterministic_intent("show the menu at Green Table", self.user)
+        self.assertEqual(menu.intent, "menu_search")
+        self.assertEqual(menu.restaurant_name, "Green Table")
+        self.assertIsNone(_deterministic_intent("order a paneer bowl", self.user))
+        self.assertIsNone(_deterministic_intent("find something nice", self.user))
+
+    def test_openrouter_retry_exhaustion_still_fails_closed_for_ambiguous_request(self):
+        instances = []
+
+        class InvalidModel:
+            def __init__(self, **kwargs):
+                self.calls = 0
+                instances.append(self)
+
+            def bind(self, **kwargs):
+                return self
+
+            def invoke(self, messages):
+                self.calls += 1
+                return "not json"
+
+        with patch.dict(
+            "os.environ",
+            {"TWIGGY_LLM_PROVIDER": "openrouter", "TWIGGY_LLM_API_KEY": "test-key"},
+            clear=True,
+        ):
+            with patch("langchain_openai.ChatOpenAI", InvalidModel):
+                classifier = _llm_classifier()
+                with self.assertRaises(AgentInferenceError):
+                    classifier("something nice", self.user)
+        self.assertEqual(instances[0].calls, 2)
+
     def test_openrouter_requires_api_key(self):
         with patch.dict(
             "os.environ", {"TWIGGY_LLM_PROVIDER": "openrouter"}, clear=True
@@ -920,6 +1042,9 @@ class AgentCoreContracts(unittest.TestCase):
         class BrokenModel:
             def __init__(self, **kwargs):
                 pass
+
+            def bind(self, **kwargs):
+                return self
 
             def with_structured_output(self, schema, **kwargs):
                 return self
@@ -937,6 +1062,9 @@ class AgentCoreContracts(unittest.TestCase):
         class BrokenModel:
             def __init__(self, **kwargs):
                 pass
+
+            def bind(self, **kwargs):
+                return self
 
             def with_structured_output(self, schema, **kwargs):
                 return self
@@ -966,6 +1094,9 @@ class AgentCoreContracts(unittest.TestCase):
         class BrokenModel:
             def __init__(self, **kwargs):
                 pass
+
+            def bind(self, **kwargs):
+                return self
 
             def with_structured_output(self, schema, **kwargs):
                 return self
@@ -997,6 +1128,9 @@ class AgentCoreContracts(unittest.TestCase):
         class BrokenModel:
             def __init__(self, **kwargs):
                 pass
+
+            def bind(self, **kwargs):
+                return self
 
             def with_structured_output(self, schema, **kwargs):
                 return self

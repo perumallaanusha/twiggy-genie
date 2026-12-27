@@ -12,6 +12,7 @@ import logging
 import os
 import re
 from contextvars import ContextVar
+from datetime import datetime
 from typing import Any, Callable, Literal, TypedDict
 
 from pydantic import BaseModel, Field, ValidationError
@@ -30,7 +31,13 @@ from backend.commerce import (
     get_restaurant_menu,
     search_restaurants,
 )
-from backend.models import Dish, Restaurant, User
+from backend.models import (
+    CancellationConfirmation,
+    Dish,
+    OrderConfirmation,
+    Restaurant,
+    User,
+)
 from backend.orders import (
     cancel_order,
     place_order,
@@ -97,6 +104,7 @@ class AgentState(TypedDict, total=False):
     pending_action: dict[str, Any] | None
     needs_confirmation: bool
     error: str | None
+    confirmation_rejected: bool
 
 
 IntentClassifier = Callable[[str, User, dict[str, Any] | None], IntentAnalysis]
@@ -688,6 +696,44 @@ def _explicit_confirmation(message: str) -> bool | None:
     return None
 
 
+def _pending_confirmation_is_valid(
+    db: Session, user: User, pending: dict[str, Any]
+) -> bool:
+    """Check that checkpoint state refers to a usable user-scoped action."""
+    kind = pending.get("kind")
+    if kind in {"cart_add", "cart_update"}:
+        return (
+            isinstance(pending.get("dish_id"), str)
+            and bool(pending["dish_id"])
+            and isinstance(pending.get("quantity"), int)
+            and not isinstance(pending.get("quantity"), bool)
+            and 1 <= pending["quantity"] <= 20
+        )
+    if kind == "order_place":
+        confirmation_id = pending.get("confirmation_id")
+        if not isinstance(confirmation_id, str) or not confirmation_id:
+            return False
+        return db.query(OrderConfirmation.id).filter(
+            OrderConfirmation.confirmation_id == confirmation_id,
+            OrderConfirmation.user_id == user.id,
+            OrderConfirmation.used.is_(False),
+            OrderConfirmation.expires_at > datetime.utcnow(),
+        ).first() is not None
+    if kind == "order_cancel":
+        confirmation_id = pending.get("confirmation_id")
+        order_id = pending.get("order_id")
+        if not isinstance(confirmation_id, str) or not confirmation_id:
+            return False
+        return db.query(CancellationConfirmation.id).filter(
+            CancellationConfirmation.confirmation_id == confirmation_id,
+            CancellationConfirmation.user_id == user.id,
+            CancellationConfirmation.order_id == order_id,
+            CancellationConfirmation.used.is_(False),
+            CancellationConfirmation.expires_at > datetime.utcnow(),
+        ).first() is not None
+    return False
+
+
 def _confirmation_reply(state: AgentState) -> dict[str, Any] | None:
     pending = state.get("pending_action")
     if not pending:
@@ -782,6 +828,13 @@ def _run_action(state: AgentState) -> dict[str, Any]:
     requested_city = _explicit_city(message, analysis.city)
     requested_budget = _explicit_budget(message)
     pending_reply = _confirmation_reply(state)
+    if not state.get("pending_action") and _explicit_confirmation(message) is not None:
+        return {
+            "response": "There is no pending action to confirm or cancel.",
+            "results": [],
+            "needs_confirmation": False,
+            "pending_action": None,
+        }
     if state.get("pending_action"):
         if pending_reply:
             return pending_reply
@@ -1163,6 +1216,24 @@ def build_agent(classifier: IntentClassifier | None = None):
         runtime = _runtime_context.get()
         if runtime is None:
             raise RuntimeError("Agent invocation context is missing")
+        pending = state.get("pending_action")
+        decision = _explicit_confirmation(state["message"])
+        if pending and decision is not None:
+            if not _pending_confirmation_is_valid(
+                runtime["db"], runtime["user"], pending
+            ):
+                return {
+                    "analysis": IntentAnalysis(),
+                    "pending_action": None,
+                    "confirmation_rejected": True,
+                }
+            return {
+                "analysis": IntentAnalysis(
+                    confirmed=decision,
+                    declined=not decision,
+                ),
+                "confirmation_rejected": False,
+            }
         return {
             "analysis": actual_classifier(
                 state["message"], runtime["user"], state.get("pending_action")
@@ -1170,6 +1241,17 @@ def build_agent(classifier: IntentClassifier | None = None):
         }
 
     def action_node(state: AgentState) -> dict[str, Any]:
+        if state.get("confirmation_rejected"):
+            return {
+                "response": (
+                    "That confirmation has expired or is no longer valid. "
+                    "Please request a new confirmation. Your cart and orders were not changed."
+                ),
+                "pending_action": None,
+                "needs_confirmation": False,
+                "results": [],
+                "confirmation_rejected": False,
+            }
         runtime = _runtime_context.get()
         if runtime is None:
             raise RuntimeError("Agent invocation context is missing")

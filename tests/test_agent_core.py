@@ -23,7 +23,7 @@ from backend.agent import (
 )
 from backend.cart import get_cart_details
 from backend.database import Base
-from backend.models import Cart, Dish, Order, Restaurant, User
+from backend.models import Cart, CartItem, Dish, Order, OrderConfirmation, Restaurant, User
 
 
 class AgentCoreContracts(unittest.TestCase):
@@ -539,6 +539,118 @@ class AgentCoreContracts(unittest.TestCase):
         )
         self.assertFalse(confirmed["needs_confirmation"])
         self.assertEqual(confirmed["cart"]["item_count"], 2)
+
+    def test_button_and_typed_declines_bypass_classifier_and_leave_cart_unchanged(self):
+        for index, reply in enumerate(("No, cancel that", "no, cancel that")):
+            calls = []
+
+            def classifier(message, user, pending_action=None):
+                calls.append(message)
+                if message == "add two":
+                    return IntentAnalysis(
+                        intent="cart_add", dish_id="D_AGENT_SAFE", quantity=2
+                    )
+                raise AssertionError("confirmation reply must bypass the classifier")
+
+            graph = build_agent(classifier)
+            session_id = f"decline-{index}"
+            pending = invoke_agent(
+                graph, message="add two", db=self.db, user=self.user,
+                session_id=session_id,
+            )
+            self.assertTrue(pending["needs_confirmation"])
+            before = get_cart_details(self.db, self.user)
+            declined = invoke_agent(
+                graph, message=reply, db=self.db, user=self.user,
+                session_id=session_id,
+            )
+            self.assertIn("cancelled that request", declined["message"])
+            self.assertEqual(get_cart_details(self.db, self.user), before)
+            self.assertEqual(calls, ["add two"])
+
+    def test_button_and_typed_yes_execute_only_the_pending_action(self):
+        for index, reply in enumerate(("Yes, I confirm", "yes")):
+            self.db.query(CartItem).filter(
+                CartItem.cart_id == self.db.query(Cart.id).filter_by(
+                    user_id=self.user.id
+                ).scalar_subquery()
+            ).delete(synchronize_session=False)
+            self.db.commit()
+            calls = []
+
+            def classifier(message, user, pending_action=None):
+                calls.append(message)
+                if message == "add two":
+                    return IntentAnalysis(
+                        intent="cart_add", dish_id="D_AGENT_SAFE", quantity=2
+                    )
+                raise AssertionError("confirmation reply must bypass the classifier")
+
+            graph = build_agent(classifier)
+            session_id = f"accept-{index}"
+            pending = invoke_agent(
+                graph, message="add two", db=self.db, user=self.user,
+                session_id=session_id,
+            )
+            self.assertTrue(pending["needs_confirmation"])
+            confirmed = invoke_agent(
+                graph, message=reply, db=self.db, user=self.user,
+                session_id=session_id,
+            )
+            self.assertIn("Added 2 item(s)", confirmed["message"])
+            self.assertEqual(confirmed["cart"]["item_count"], 2)
+            self.assertEqual(calls, ["add two"])
+
+    def test_expired_order_confirmation_is_rejected_without_classifier_or_placement(self):
+        from datetime import datetime, timedelta
+
+        confirmation = OrderConfirmation(
+            confirmation_id="expired-order-confirmation",
+            user_id=self.user.id,
+            cart_snapshot='{"items": [], "subtotal": 0}',
+            expires_at=datetime.utcnow() - timedelta(minutes=1),
+            used=False,
+        )
+        self.db.add(confirmation)
+        self.db.commit()
+
+        def classifier(message, user, pending_action=None):
+            raise AssertionError("expired confirmation reply must not call the classifier")
+
+        graph = build_agent(classifier)
+        config = {"configurable": {"thread_id": f"user-{self.user.id}:expired"}}
+        graph.update_state(
+            config,
+            {"pending_action": {
+                "kind": "order_place",
+                "confirmation_id": confirmation.confirmation_id,
+            }},
+        )
+        result = invoke_agent(
+            graph, message="yes", db=self.db, user=self.user,
+            session_id="expired",
+        )
+        self.assertIn("expired or is no longer valid", result["message"])
+        self.assertEqual(self.db.query(Order).count(), 0)
+        self.assertEqual(get_cart_details(self.db, self.user)["item_count"], 0)
+
+    def test_yes_without_pending_confirmation_cannot_trigger_an_action(self):
+        order = Order(user_id=self.user.id, status="PLACED", total_amount=100)
+        self.db.add(order)
+        self.db.commit()
+
+        def classifier(message, user, pending_action=None):
+            return IntentAnalysis(intent="order_cancel", order_id=order.id)
+
+        graph = build_agent(classifier)
+        result = invoke_agent(
+            graph, message="No, cancel that", db=self.db, user=self.user,
+            session_id="no-pending",
+        )
+        self.assertIn("no pending action", result["message"])
+        self.assertEqual(
+            self.db.query(Order).filter_by(id=order.id).one().status, "PLACED"
+        )
 
     def test_compiled_langgraph_requires_confirmation_before_order_placement(self):
         def classifier(message, user, pending_action=None):

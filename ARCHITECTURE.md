@@ -39,3 +39,39 @@ Core entities include:
 - LangGraph supports multi-step conversational workflows.
 - Deterministic handling is used for sensitive checkout operations.
 - The local Ollama option provides a no-cost inference alternative.
+
+## 7. Architecture Diagram
+
+```text
+             USER
+               |
+               v
+       RESPONSIVE WEB APP
+        (HTML, CSS, JS)
+               |
+               v
+          FASTAPI BACKEND
+               |
+       +-------+-------+
+       |               |
+       v               v
+  LANGGRAPH AGENT   AUTHENTICATION
+       |
+       v
+  COMMERCE SERVICES
+       |
+  +----+-----+------+
+  |          |      |
+  v          v      v
+Restaurant  Cart   Orders
+  Search    Menu   Tracking
+  |          |      |
+  +----------+------+
+             |
+             v
+       SQLITE DATABASE
+
+       MCP SERVER (/mcp)
+       Eight authenticated
+       commerce tools
+</text>

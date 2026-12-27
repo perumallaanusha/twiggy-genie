@@ -17,6 +17,7 @@ from typing import Any, Callable, Literal, TypedDict
 
 from pydantic import BaseModel, Field, ValidationError
 from sqlalchemy.orm import Session
+from openai import LengthFinishReasonError
 
 from backend.cart import (
     add_item,
@@ -144,6 +145,8 @@ def _response_diagnostic_fields(
     configured_model: str,
     error: BaseException | None = None,
 ) -> dict[str, str]:
+    completion = getattr(error, "completion", None) if error else None
+    diagnostic_response = response if response is not None else completion
     metadata = getattr(response, "response_metadata", None)
     if not isinstance(metadata, dict):
         metadata = {}
@@ -162,7 +165,12 @@ def _response_diagnostic_fields(
         (value for key, value in headers.items() if str(key).casefold() == "content-type"),
         None,
     )
-    content = getattr(response, "content", None)
+    content = getattr(diagnostic_response, "content", None)
+    choices = getattr(diagnostic_response, "choices", None)
+    first_choice = choices[0] if choices else None
+    completion_message = getattr(first_choice, "message", None)
+    if content is None and completion_message is not None:
+        content = getattr(completion_message, "content", None)
     if header_content_type:
         content_type = _safe_log_token(header_content_type)
     elif content is None or content == "" or content == []:
@@ -178,11 +186,23 @@ def _response_diagnostic_fields(
     if status is None and error_response is not None:
         status = getattr(error_response, "status_code", None)
     if status is None:
-        status = metadata.get("status_code") or (200 if response is not None else None)
-    finish_reason = metadata.get("finish_reason")
-    returned_model = metadata.get("model_name") or metadata.get("model")
-    additional_kwargs = getattr(response, "additional_kwargs", None)
+        status = metadata.get("status_code") or (
+            200 if response is not None or completion is not None else None
+        )
+    finish_reason = metadata.get("finish_reason") or getattr(
+        first_choice, "finish_reason", None
+    )
+    returned_model = (
+        metadata.get("model_name")
+        or metadata.get("model")
+        or getattr(diagnostic_response, "model", None)
+    )
+    additional_kwargs = getattr(diagnostic_response, "additional_kwargs", None)
     has_tool_calls = bool(getattr(response, "tool_calls", None))
+    if completion_message is not None:
+        has_tool_calls = has_tool_calls or bool(
+            getattr(completion_message, "tool_calls", None)
+        )
     if isinstance(additional_kwargs, dict):
         has_tool_calls = has_tool_calls or bool(additional_kwargs.get("tool_calls"))
     return {
@@ -216,6 +236,8 @@ def _sanitized_error_summary(error: BaseException | None) -> str:
         return "provider connection failed"
     if isinstance(error, OpenRouterResponseRefusal):
         return "provider refused the request"
+    if isinstance(error, LengthFinishReasonError):
+        return "completion token limit reached"
     if isinstance(error, (ValidationError, ValueError, json.JSONDecodeError)):
         return "response failed strict IntentAnalysis validation"
     return f"provider error ({_safe_log_token(type(error).__name__)})"
@@ -465,7 +487,7 @@ def _llm_classifier() -> IntentClassifier:
         "base_url": base_url,
         "api_key": api_key,
         "temperature": 0,
-        "max_tokens": 256 if provider == "ollama" else 512,
+        "max_tokens": 256 if provider == "ollama" else 2048,
         "timeout": timeout,
         "max_retries": 0,
     }
@@ -548,6 +570,76 @@ def _llm_classifier() -> IntentClassifier:
                 diagnostic_response = openrouter_model.invoke(messages)
                 response = diagnostic_response
                 return _parse_openrouter_intent_response(response)
+            except LengthFinishReasonError as length_error:
+                _log_provider_response_diagnostic(
+                    None,
+                    provider=provider,
+                    configured_model=model_name,
+                    error=length_error,
+                )
+                logger.warning(
+                    "OpenRouter exhausted the classifier completion budget; retrying once with a larger budget provider=%s model=%s",
+                    provider,
+                    model_name,
+                )
+                retry_messages = messages + [
+                    (
+                        "system",
+                        "Return only the short IntentAnalysis JSON object. Do not include reasoning or prose. "
+                        "Use this schema exactly: "
+                        + intent_schema_text,
+                    )
+                ]
+                retry_model = model.bind(
+                    response_format={"type": "json_object"},
+                    max_tokens=4096,
+                )
+                retry_response = None
+                try:
+                    retry_response = retry_model.invoke(retry_messages)
+                    return _parse_openrouter_intent_response(retry_response)
+                except LengthFinishReasonError as retry_length_error:
+                    _log_provider_response_diagnostic(
+                        None,
+                        provider=provider,
+                        configured_model=model_name,
+                        error=retry_length_error,
+                        level="error",
+                    )
+                    fallback = _deterministic_intent(
+                        message, user, pending_action=pending_action
+                    )
+                    if fallback is not None:
+                        logger.warning(
+                            "OpenRouter still exhausted the output budget; using deterministic safe intent provider=%s model=%s intent=%s",
+                            provider,
+                            model_name,
+                            fallback.intent,
+                        )
+                        return fallback
+                    raise AgentInferenceError(
+                        "OpenRouter exhausted its classifier output-token limit after one retry. Try again or configure a model with a larger completion budget."
+                    ) from None
+                except (ValidationError, ValueError) as retry_parse_error:
+                    _log_provider_response_diagnostic(
+                        retry_response,
+                        provider=provider,
+                        configured_model=model_name,
+                        error=retry_parse_error,
+                        level="error",
+                    )
+                    fallback = _deterministic_intent(
+                        message, user, pending_action=pending_action
+                    )
+                    if fallback is not None:
+                        logger.warning(
+                            "OpenRouter retry response failed validation; using deterministic safe intent provider=%s model=%s intent=%s",
+                            provider,
+                            model_name,
+                            fallback.intent,
+                        )
+                        return fallback
+                    raise
             except (ValidationError, ValueError) as parse_error:
                 _log_provider_response_diagnostic(
                     diagnostic_response,
@@ -595,6 +687,8 @@ def _llm_classifier() -> IntentClassifier:
                         return fallback
                     raise
         except Exception as exc:
+            if provider == "openrouter" and isinstance(exc, AgentInferenceError):
+                raise
             status_code = getattr(exc, "status_code", None)
             if status_code is None:
                 status_code = getattr(
@@ -650,6 +744,10 @@ def _llm_classifier() -> IntentClassifier:
             if status_code in {408, 504} and provider == "openrouter":
                 raise AgentInferenceError(
                     f"OpenRouter did not finish within {timeout:g} seconds. Check provider availability or increase TWIGGY_LLM_TIMEOUT."
+                ) from None
+            if isinstance(exc, LengthFinishReasonError):
+                raise AgentInferenceError(
+                    "OpenRouter exhausted its classifier output-token limit. The response was rejected."
                 ) from None
             if status_code in {400, 422} and provider == "openrouter":
                 raise AgentProviderUnavailable(

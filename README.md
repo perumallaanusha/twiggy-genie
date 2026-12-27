@@ -64,9 +64,10 @@ JSON schema prompt. Responses still pass strict Pydantic `IntentAnalysis`
 validation. If the response is empty or invalid after one retry, only clearly
 identifiable read-only intents (restaurant search, menu lookup, and cart view)
 can use deterministic classification; ambiguous requests fail closed before an
-agent action. Provider diagnostics log status and response metadata without
-logging prompts, response bodies, or credentials. Local development remains on
-Ollama by default.
+agent action. The classifier allows 2,048 completion tokens and retries a
+length-truncated response once with 4,096. Provider diagnostics log status and
+response metadata without logging prompts, response bodies, or credentials.
+Local development remains on Ollama by default.
 
 ### Database safety
 

@@ -2,8 +2,10 @@
 
 import json
 import unittest
+from types import SimpleNamespace
 from unittest.mock import patch
 
+from openai import LengthFinishReasonError
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
@@ -917,6 +919,7 @@ class AgentCoreContracts(unittest.TestCase):
                 base_url="https://openrouter.ai/api/v1",
                 api_key="placeholder-only",
                 http_client=client,
+                max_tokens=2048,
                 max_retries=0,
                 include_response_headers=True,
             )
@@ -931,6 +934,7 @@ class AgentCoreContracts(unittest.TestCase):
         self.assertEqual(
             captured["payload"]["response_format"], {"type": "json_object"}
         )
+        self.assertEqual(captured["payload"]["max_completion_tokens"], 2048)
         self.assertEqual(
             _parse_openrouter_intent_response(response).intent, "cart_view"
         )
@@ -978,6 +982,95 @@ class AgentCoreContracts(unittest.TestCase):
         self.assertIn("response failed strict IntentAnalysis validation", diagnostic)
         self.assertNotIn("private-key", diagnostic)
         self.assertNotIn("something nice", diagnostic)
+
+    def test_openrouter_length_finish_retries_with_larger_budget_and_succeeds(self):
+        instances = []
+        bind_options = []
+
+        class TruncatedModel:
+            def __init__(self, **kwargs):
+                self.calls = 0
+                self.options = kwargs
+                instances.append(self)
+
+            def bind(self, **kwargs):
+                bind_options.append(kwargs)
+                return self
+
+            def invoke(self, messages):
+                self.calls += 1
+                if self.calls == 1:
+                    completion = SimpleNamespace(
+                        model="provider/free-model",
+                        usage=None,
+                        choices=[SimpleNamespace(
+                            finish_reason="length",
+                            message=SimpleNamespace(
+                                content='{"intent":"restaurant_search",',
+                                tool_calls=None,
+                            ),
+                        )],
+                    )
+                    raise LengthFinishReasonError(completion=completion)
+                return '{"intent":"restaurant_search","city":"Bengaluru"}'
+
+        with patch.dict(
+            "os.environ",
+            {"TWIGGY_LLM_PROVIDER": "openrouter", "TWIGGY_LLM_API_KEY": "test-key"},
+            clear=True,
+        ):
+            with patch("langchain_openai.ChatOpenAI", TruncatedModel):
+                classifier = _llm_classifier()
+                with self.assertLogs("backend.agent", level="WARNING") as captured_logs:
+                    result = classifier("Find restaurants in Bengaluru", self.user)
+
+        self.assertEqual(instances[0].options["max_tokens"], 2048)
+        self.assertEqual(instances[0].calls, 2)
+        self.assertEqual(bind_options[-1]["max_tokens"], 4096)
+        self.assertEqual(bind_options[-1]["response_format"], {"type": "json_object"})
+        self.assertEqual(result.intent, "restaurant_search")
+        self.assertEqual(result.city, "Bengaluru")
+        diagnostics = " ".join(captured_logs.output)
+        self.assertIn("model=provider/free-model", diagnostics)
+        self.assertIn("http_status=200", diagnostics)
+        self.assertIn("finish_reason=length", diagnostics)
+        self.assertIn("completion token limit reached", diagnostics)
+
+    def test_openrouter_repeated_length_finish_fails_explicitly_after_one_retry(self):
+        instances = []
+
+        class AlwaysTruncatedModel:
+            def __init__(self, **kwargs):
+                self.calls = 0
+                instances.append(self)
+
+            def bind(self, **kwargs):
+                return self
+
+            def invoke(self, messages):
+                self.calls += 1
+                completion = SimpleNamespace(
+                    model="provider/free-model",
+                    usage=None,
+                    choices=[SimpleNamespace(
+                        finish_reason="length",
+                        message=SimpleNamespace(content="", tool_calls=None),
+                    )],
+                )
+                raise LengthFinishReasonError(completion=completion)
+
+        with patch.dict(
+            "os.environ",
+            {"TWIGGY_LLM_PROVIDER": "openrouter", "TWIGGY_LLM_API_KEY": "test-key"},
+            clear=True,
+        ):
+            with patch("langchain_openai.ChatOpenAI", AlwaysTruncatedModel):
+                classifier = _llm_classifier()
+                with self.assertRaisesRegex(
+                    AgentInferenceError, "output-token limit after one retry"
+                ):
+                    classifier("something nice", self.user)
+        self.assertEqual(instances[0].calls, 2)
 
     def test_openrouter_json_parser_accepts_markdown_fenced_json(self):
         result = _parse_openrouter_intent_response(

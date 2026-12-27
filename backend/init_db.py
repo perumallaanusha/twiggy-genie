@@ -8,7 +8,7 @@ from backend.dataset_loader import load_dataset
 
 def initialize_database():
 
-    print("Creating SQLite database...")
+    print("Creating database schema if needed...")
 
     Base.metadata.create_all(bind=engine)
 

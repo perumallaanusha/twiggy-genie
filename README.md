@@ -78,6 +78,29 @@ it does not replace an already imported dataset. Keep a backup before doing
 any manual database work. To use a different database, set
 `TWIGGY_DATABASE_URL`; this is useful for tests and deployment.
 
+### Neon PostgreSQL
+
+Set `TWIGGY_DATABASE_URL` to the pooled connection string copied from the Neon
+Console. Use the hostname containing `-pooler` for the web app. The app
+normalizes Neon `postgresql://` URLs to SQLAlchemy's psycopg 3 dialect, keeps
+Neon's query options, and requires `sslmode=require` when the URL does not
+specify an SSL mode. SQLAlchemy uses a small per-process pool with
+`pool_pre_ping` and connection recycling to recover from stale connections.
+The `psycopg[binary]` dependency is installed from `requirements.txt`.
+
+For a Render Python runtime, set `TWIGGY_DATABASE_URL` as a secret environment
+variable and use this start command so the schema and bundled restaurant/dish
+data are initialized before the server starts:
+
+```sh
+python -m backend.init_db && python -m uvicorn backend.main:app --host 0.0.0.0 --port "$PORT"
+```
+
+The Docker entrypoint already runs `backend.init_db` before starting Uvicorn.
+Initialization creates missing tables and imports the bundled dataset only
+when the restaurants table is empty; it does not replace existing rows. The
+SQLite default remains unchanged for local development.
+
 The cancellation confirmation flow adds the `cancellation_confirmations`
 table through SQLAlchemy `create_all`. This is an additive schema change; it
 does not rewrite existing order or user rows.

@@ -18,7 +18,12 @@ class ChatApiIntegration(unittest.TestCase):
             from sqlalchemy.orm import sessionmaker
             from sqlalchemy.pool import StaticPool
 
-            from backend.agent import IntentAnalysis, build_agent
+            from backend.agent import (
+                AgentInferenceError,
+                AgentProviderUnavailable,
+                IntentAnalysis,
+                build_agent,
+            )
             from backend.auth import hash_token
             from backend.database import Base, get_db
             from backend.main import app, get_agent_graph
@@ -58,6 +63,10 @@ class ChatApiIntegration(unittest.TestCase):
                 yield db
 
             def classifier(message, user, pending_action=None):
+                if message == 'provider unavailable':
+                    raise AgentProviderUnavailable('provider rejected response format')
+                if message == 'inference failed':
+                    raise AgentInferenceError('classification failed safely')
                 if 'yes' in message.casefold():
                     return IntentAnalysis(confirmed=True)
                 if 'near' in message.casefold():
@@ -81,6 +90,18 @@ class ChatApiIntegration(unittest.TestCase):
                 assert data['session_id'] == 'integration-session'
                 assert data['results'][0]['id'] == 'R_HTTP'
                 assert 'distance_km' in data['results'][0]
+                provider_error = client.post(
+                    '/api/chat', headers=headers,
+                    json={'message': 'provider unavailable', 'session_id': 'provider-error'},
+                )
+                assert provider_error.status_code == 503, provider_error.text
+                assert 'provider rejected response format' in provider_error.json()['detail']
+                inference_error = client.post(
+                    '/api/chat', headers=headers,
+                    json={'message': 'inference failed', 'session_id': 'inference-error'},
+                )
+                assert inference_error.status_code == 502, inference_error.text
+                assert inference_error.json()['detail'] == 'classification failed safely'
                 menu = client.get(
                     '/api/restaurants/R_HTTP/menu', headers=headers
                 )

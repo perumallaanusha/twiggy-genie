@@ -126,8 +126,146 @@ class AgentInferenceError(RuntimeError):
     pass
 
 
+class OpenRouterResponseRefusal(RuntimeError):
+    pass
+
+
+def _safe_log_token(value: Any, fallback: str = "unknown", limit: int = 100) -> str:
+    if value is None:
+        return fallback
+    token = re.sub(r"[^A-Za-z0-9_.:/+-]", "_", str(value))[:limit]
+    return token or fallback
+
+
+def _response_diagnostic_fields(
+    response: Any,
+    *,
+    provider: str,
+    configured_model: str,
+    error: BaseException | None = None,
+) -> dict[str, str]:
+    metadata = getattr(response, "response_metadata", None)
+    if not isinstance(metadata, dict):
+        metadata = {}
+    headers = metadata.get("headers")
+    if not isinstance(headers, dict):
+        headers = {}
+
+    error_response = getattr(error, "response", None) if error else None
+    error_headers = getattr(error_response, "headers", None)
+    if error_headers is not None:
+        try:
+            headers = dict(error_headers)
+        except (TypeError, ValueError):
+            pass
+    header_content_type = next(
+        (value for key, value in headers.items() if str(key).casefold() == "content-type"),
+        None,
+    )
+    content = getattr(response, "content", None)
+    if header_content_type:
+        content_type = _safe_log_token(header_content_type)
+    elif content is None or content == "" or content == []:
+        content_type = "empty"
+    elif isinstance(content, str):
+        content_type = "text"
+    elif isinstance(content, list):
+        content_type = "content-blocks"
+    else:
+        content_type = f"unexpected-{_safe_log_token(type(content).__name__)}"
+
+    status = getattr(error, "status_code", None) if error else None
+    if status is None and error_response is not None:
+        status = getattr(error_response, "status_code", None)
+    if status is None:
+        status = metadata.get("status_code") or (200 if response is not None else None)
+    finish_reason = metadata.get("finish_reason")
+    returned_model = metadata.get("model_name") or metadata.get("model")
+    additional_kwargs = getattr(response, "additional_kwargs", None)
+    has_tool_calls = bool(getattr(response, "tool_calls", None))
+    if isinstance(additional_kwargs, dict):
+        has_tool_calls = has_tool_calls or bool(additional_kwargs.get("tool_calls"))
+    return {
+        "provider": _safe_log_token(provider),
+        "model": _safe_log_token(returned_model or configured_model),
+        "http_status": _safe_log_token(status),
+        "finish_reason": _safe_log_token(finish_reason),
+        "response_content_type": _safe_log_token(content_type),
+        "tool_calls": "present" if has_tool_calls else "none",
+    }
+
+
+def _sanitized_error_summary(error: BaseException | None) -> str:
+    if error is None:
+        return "response validation failed"
+    status = getattr(error, "status_code", None)
+    if status is None:
+        status = getattr(getattr(error, "response", None), "status_code", None)
+    if status == 400 or status == 422:
+        return "provider rejected request or response format"
+    if status in {401, 403}:
+        return "provider authentication or permission rejected"
+    if status == 429:
+        return "provider rate limit or quota reached"
+    if status is not None and status >= 500:
+        return "provider server error"
+    name = type(error).__name__.casefold()
+    if "timeout" in name:
+        return "provider request timed out"
+    if "connection" in name:
+        return "provider connection failed"
+    if isinstance(error, OpenRouterResponseRefusal):
+        return "provider refused the request"
+    if isinstance(error, (ValidationError, ValueError, json.JSONDecodeError)):
+        return "response failed strict IntentAnalysis validation"
+    return f"provider error ({_safe_log_token(type(error).__name__)})"
+
+
+def _log_provider_response_diagnostic(
+    response: Any,
+    *,
+    provider: str,
+    configured_model: str,
+    error: BaseException | None = None,
+    level: str = "warning",
+) -> None:
+    fields = _response_diagnostic_fields(
+        response,
+        provider=provider,
+        configured_model=configured_model,
+        error=error,
+    )
+    log = logger.error if level == "error" else logger.warning
+    log(
+        "LLM provider response diagnostic provider=%s model=%s http_status=%s "
+        "finish_reason=%s response_content_type=%s tool_calls=%s error=%s",
+        fields["provider"],
+        fields["model"],
+        fields["http_status"],
+        fields["finish_reason"],
+        fields["response_content_type"],
+        fields["tool_calls"],
+        _sanitized_error_summary(error),
+    )
+
+
 def _parse_openrouter_intent_response(response: Any) -> IntentAnalysis:
-    """Parse JSON text from models that don't support response-format forcing."""
+    """Extract and strictly validate one IntentAnalysis JSON response."""
+    additional_kwargs = getattr(response, "additional_kwargs", None)
+    metadata = getattr(response, "response_metadata", None)
+    refusal = None
+    if isinstance(additional_kwargs, dict):
+        refusal = additional_kwargs.get("refusal")
+        if additional_kwargs.get("tool_calls"):
+            raise ValueError("OpenRouter returned an unsupported tool call")
+    if isinstance(metadata, dict):
+        refusal = refusal or metadata.get("refusal")
+    if refusal:
+        raise OpenRouterResponseRefusal("OpenRouter refused the classification response")
+
+    tool_calls = getattr(response, "tool_calls", None)
+    if tool_calls:
+        raise ValueError("OpenRouter returned an unsupported tool call")
     content = getattr(response, "content", response)
     if isinstance(content, dict):
         if content.get("type") == "text" and isinstance(content.get("text"), str):
@@ -338,6 +476,8 @@ def _llm_classifier() -> IntentClassifier:
             context_length = 1024
         context_length = min(max(context_length, 512), 8192)
         model_options["extra_body"] = {"options": {"num_ctx": context_length}}
+    else:
+        model_options["include_response_headers"] = True
     model = ChatOpenAI(
         **model_options,
     )
@@ -383,6 +523,7 @@ def _llm_classifier() -> IntentClassifier:
         user: User,
         pending_action: dict[str, Any] | None = None,
     ) -> IntentAnalysis:
+        diagnostic_response = None
         context = {
             "message": message,
             "profile": {
@@ -404,9 +545,16 @@ def _llm_classifier() -> IntentClassifier:
             if provider == "ollama":
                 return parser.invoke(messages)
             try:
-                response = openrouter_model.invoke(messages)
+                diagnostic_response = openrouter_model.invoke(messages)
+                response = diagnostic_response
                 return _parse_openrouter_intent_response(response)
-            except (ValidationError, ValueError):
+            except (ValidationError, ValueError) as parse_error:
+                _log_provider_response_diagnostic(
+                    diagnostic_response,
+                    provider=provider,
+                    configured_model=model_name,
+                    error=parse_error,
+                )
                 logger.warning(
                     "OpenRouter response failed IntentAnalysis validation; retrying once provider=%s model=%s",
                     provider,
@@ -423,10 +571,17 @@ def _llm_classifier() -> IntentClassifier:
                     )
                 ]
                 try:
-                    return _parse_openrouter_intent_response(
-                        openrouter_model.invoke(retry_messages)
+                    diagnostic_response = None
+                    diagnostic_response = openrouter_model.invoke(retry_messages)
+                    return _parse_openrouter_intent_response(diagnostic_response)
+                except (ValidationError, ValueError) as retry_parse_error:
+                    _log_provider_response_diagnostic(
+                        diagnostic_response,
+                        provider=provider,
+                        configured_model=model_name,
+                        error=retry_parse_error,
+                        level="error",
                     )
-                except (ValidationError, ValueError):
                     fallback = _deterministic_intent(
                         message, user, pending_action=pending_action
                     )
@@ -441,8 +596,22 @@ def _llm_classifier() -> IntentClassifier:
                     raise
         except Exception as exc:
             status_code = getattr(exc, "status_code", None)
+            if status_code is None:
+                status_code = getattr(
+                    getattr(exc, "response", None), "status_code", None
+                )
             error_name = type(exc).__name__.casefold()
             error_text = str(exc).casefold()
+            if provider == "openrouter" and not isinstance(
+                exc, (json.JSONDecodeError, ValidationError, ValueError)
+            ):
+                _log_provider_response_diagnostic(
+                    diagnostic_response,
+                    provider=provider,
+                    configured_model=model_name,
+                    error=exc,
+                    level="error",
+                )
             logger.error(
                 "LLM inference failed provider=%s model=%s status_code=%s error_type=%s",
                 provider,
@@ -456,6 +625,10 @@ def _llm_classifier() -> IntentClassifier:
                 raise AgentInferenceError(
                     "OpenRouter returned invalid JSON for IntentAnalysis. The response was rejected."
                 ) from None
+            if isinstance(exc, OpenRouterResponseRefusal):
+                raise AgentInferenceError(
+                    "OpenRouter refused to classify this request. Please rephrase it and try again."
+                ) from None
             if status_code in {401, 403}:
                 if provider == "openrouter":
                     message = (
@@ -467,15 +640,25 @@ def _llm_classifier() -> IntentClassifier:
                         f"Ollama rejected the request at {base_url}. "
                         "Check the local endpoint configuration."
                     )
-                raise AgentProviderUnavailable(message) from exc
+                raise AgentProviderUnavailable(message) from (
+                    None if provider == "openrouter" else exc
+                )
             if status_code == 429 and provider == "openrouter":
                 raise AgentProviderUnavailable(
                     "OpenRouter rate limit or account quota was reached. Check the account usage and try again later."
-                ) from exc
+                ) from None
+            if status_code in {408, 504} and provider == "openrouter":
+                raise AgentInferenceError(
+                    f"OpenRouter did not finish within {timeout:g} seconds. Check provider availability or increase TWIGGY_LLM_TIMEOUT."
+                ) from None
+            if status_code in {400, 422} and provider == "openrouter":
+                raise AgentProviderUnavailable(
+                    "OpenRouter rejected the JSON-mode request. Verify that the selected model/provider supports response_format=json_object."
+                ) from None
             if status_code is not None and status_code >= 500:
                 raise AgentProviderUnavailable(
                     f"{provider_label} returned HTTP {status_code}. Check provider status and try again."
-                ) from exc
+                ) from (None if provider == "openrouter" else exc)
             if status_code == 404 and ("model" in error_text or "not found" in error_text):
                 if provider == "ollama":
                     message = (
@@ -489,7 +672,7 @@ def _llm_classifier() -> IntentClassifier:
                     )
                 raise AgentModelUnavailable(
                     message
-                ) from exc
+                ) from (None if provider == "openrouter" else exc)
             if any(phrase in error_text for phrase in ("out of memory", "out-of-memory", "failed to allocate")):
                 if provider == "ollama":
                     raise AgentProviderUnavailable(
@@ -498,14 +681,14 @@ def _llm_classifier() -> IntentClassifier:
             if "timeout" in error_name:
                 raise AgentInferenceError(
                     f"{provider_label} did not finish within {timeout:g} seconds. Check provider availability or increase TWIGGY_LLM_TIMEOUT."
-                ) from exc
+                ) from (None if provider == "openrouter" else exc)
             if any(word in error_name for word in ("connection", "connecterror")):
                 raise AgentProviderUnavailable(
                     f"Could not reach {provider_label} at {base_url}. Check the provider URL and network connection."
-                ) from exc
+                ) from (None if provider == "openrouter" else exc)
             raise AgentInferenceError(
                 f"{provider_label} could not return a valid structured response. Check the model and provider configuration."
-            ) from exc
+            ) from (None if provider == "openrouter" else exc)
 
     return classify
 

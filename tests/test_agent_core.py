@@ -14,6 +14,7 @@ from backend.agent import (
     AgentModelUnavailable,
     AgentProviderUnavailable,
     IntentAnalysis,
+    OpenRouterResponseRefusal,
     _deterministic_intent,
     _parse_openrouter_intent_response,
     _run_action,
@@ -791,6 +792,7 @@ class AgentCoreContracts(unittest.TestCase):
         self.assertEqual(captured["api_key"], "test-openrouter-key")
         self.assertEqual(captured["model"], "test/provider-model")
         self.assertEqual(captured["timeout"], 42)
+        self.assertTrue(captured["include_response_headers"])
         self.assertEqual(
             captured["bound_request_options"],
             {"response_format": {"type": "json_object"}},
@@ -865,6 +867,117 @@ class AgentCoreContracts(unittest.TestCase):
             with self.subTest(response=type(response).__name__):
                 with self.assertRaises(ValueError):
                     _parse_openrouter_intent_response(response)
+
+    def test_openrouter_json_parser_rejects_refusals_and_tool_calls(self):
+        class RefusalMessage:
+            content = ""
+            additional_kwargs = {"refusal": "private request details"}
+
+        class ToolCallMessage:
+            content = '{"intent":"cart_view"}'
+            tool_calls = [{"name": "place_order", "args": {"secret": "hidden"}}]
+
+        with self.assertRaisesRegex(OpenRouterResponseRefusal, "refused"):
+            _parse_openrouter_intent_response(RefusalMessage())
+        with self.assertRaisesRegex(ValueError, "tool call"):
+            _parse_openrouter_intent_response(ToolCallMessage())
+
+    def test_chatopenai_json_mode_binding_reaches_openrouter_request_payload(self):
+        import httpx
+        from langchain_openai import ChatOpenAI
+
+        captured = {}
+
+        def handle_request(request):
+            captured["url"] = str(request.url)
+            captured["payload"] = json.loads(request.content)
+            return httpx.Response(
+                200,
+                json={
+                    "id": "chatcmpl-local-test",
+                    "object": "chat.completion",
+                    "created": 1,
+                    "model": "openrouter/free",
+                    "choices": [{
+                        "index": 0,
+                        "message": {
+                            "role": "assistant",
+                            "content": '{"intent":"cart_view"}',
+                        },
+                        "finish_reason": "stop",
+                    }],
+                },
+                headers={"content-type": "application/json"},
+            )
+
+        client = httpx.Client(transport=httpx.MockTransport(handle_request))
+        try:
+            model = ChatOpenAI(
+                model="openrouter/free",
+                base_url="https://openrouter.ai/api/v1",
+                api_key="placeholder-only",
+                http_client=client,
+                max_retries=0,
+                include_response_headers=True,
+            )
+            response = model.bind(
+                response_format={"type": "json_object"}
+            ).invoke([("system", "Return JSON."), ("human", "view cart")])
+        finally:
+            client.close()
+        self.assertEqual(
+            captured["url"], "https://openrouter.ai/api/v1/chat/completions"
+        )
+        self.assertEqual(
+            captured["payload"]["response_format"], {"type": "json_object"}
+        )
+        self.assertEqual(
+            _parse_openrouter_intent_response(response).intent, "cart_view"
+        )
+        self.assertEqual(
+            response.response_metadata["headers"]["content-type"],
+            "application/json",
+        )
+
+    def test_openrouter_empty_response_diagnostics_include_safe_metadata(self):
+        class EmptyModel:
+            def __init__(self, **kwargs):
+                self.calls = 0
+
+            def bind(self, **kwargs):
+                return self
+
+            def invoke(self, messages):
+                self.calls += 1
+
+                class EmptyResponse:
+                    content = None
+                    response_metadata = {
+                        "model_name": "free/provider-model",
+                        "finish_reason": "length",
+                    }
+
+                return EmptyResponse()
+
+        with patch.dict(
+            "os.environ",
+            {"TWIGGY_LLM_PROVIDER": "openrouter", "TWIGGY_LLM_API_KEY": "private-key"},
+            clear=True,
+        ):
+            with patch("langchain_openai.ChatOpenAI", EmptyModel):
+                classifier = _llm_classifier()
+                with self.assertLogs("backend.agent", level="WARNING") as captured_logs:
+                    with self.assertRaises(AgentInferenceError):
+                        classifier("something nice", self.user)
+        diagnostic = " ".join(captured_logs.output)
+        self.assertIn("provider=openrouter", diagnostic)
+        self.assertIn("model=free/provider-model", diagnostic)
+        self.assertIn("http_status=200", diagnostic)
+        self.assertIn("finish_reason=length", diagnostic)
+        self.assertIn("response_content_type=empty", diagnostic)
+        self.assertIn("response failed strict IntentAnalysis validation", diagnostic)
+        self.assertNotIn("private-key", diagnostic)
+        self.assertNotIn("something nice", diagnostic)
 
     def test_openrouter_json_parser_accepts_markdown_fenced_json(self):
         result = _parse_openrouter_intent_response(
@@ -1120,6 +1233,72 @@ class AgentCoreContracts(unittest.TestCase):
         self.assertTrue(any("provider=openrouter" in row for row in captured_logs.output))
         self.assertTrue(any("status_code=429" in row for row in captured_logs.output))
         self.assertFalse(any(api_key in row for row in captured_logs.output))
+
+    def test_openrouter_bad_response_format_has_safe_actionable_diagnostics(self):
+        class ProviderResponse:
+            status_code = 400
+            headers = {"content-type": "application/json"}
+
+        class BadRequestError(Exception):
+            status_code = 400
+            response = ProviderResponse()
+
+        class BrokenModel:
+            def __init__(self, **kwargs):
+                pass
+
+            def bind(self, **kwargs):
+                self.response_format = kwargs.get("response_format")
+                return self
+
+            def invoke(self, messages):
+                raise BadRequestError("request included private prompt text and key")
+
+        private_key = "test-private-key-not-for-logs"
+        with patch.dict(
+            "os.environ",
+            {"TWIGGY_LLM_PROVIDER": "openrouter", "TWIGGY_LLM_API_KEY": private_key},
+            clear=True,
+        ):
+            with patch("langchain_openai.ChatOpenAI", BrokenModel):
+                classifier = _llm_classifier()
+                with self.assertLogs("backend.agent", level="ERROR") as captured_logs:
+                    with self.assertRaisesRegex(
+                        AgentProviderUnavailable, "rejected the JSON-mode request"
+                    ):
+                        classifier("user-private-message", self.user)
+        diagnostic = " ".join(captured_logs.output)
+        self.assertIn("http_status=400", diagnostic)
+        self.assertIn("response_content_type=application/json", diagnostic)
+        self.assertIn("error=provider rejected request or response format", diagnostic)
+        self.assertNotIn(private_key, diagnostic)
+        self.assertNotIn("user-private-message", diagnostic)
+
+    def test_openrouter_timeout_keeps_provider_specific_error(self):
+        class APITimeoutError(Exception):
+            pass
+
+        class SlowModel:
+            def __init__(self, **kwargs):
+                pass
+
+            def bind(self, **kwargs):
+                return self
+
+            def invoke(self, messages):
+                raise APITimeoutError("request timed out")
+
+        with patch.dict(
+            "os.environ",
+            {"TWIGGY_LLM_PROVIDER": "openrouter", "TWIGGY_LLM_API_KEY": "test-key"},
+            clear=True,
+        ):
+            with patch("langchain_openai.ChatOpenAI", SlowModel):
+                classifier = _llm_classifier()
+                with self.assertRaisesRegex(
+                    AgentInferenceError, "OpenRouter did not finish"
+                ):
+                    classifier("recommend dinner", self.user)
 
     def test_openrouter_unavailable_model_has_provider_specific_error(self):
         class NotFoundError(Exception):

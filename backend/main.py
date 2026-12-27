@@ -329,6 +329,10 @@ def api_chat(
         )
     except AgentConfigurationError as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
+    except (AgentProviderUnavailable, AgentModelUnavailable) as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    except AgentInferenceError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     except Exception as exc:

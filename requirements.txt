@@ -1,0 +1,35 @@
+annotated-doc==0.0.6
+annotated-types==0.8.0
+anyio==4.16.0
+click==8.5.1
+exceptiongroup==1.3.2
+fastapi==0.162.5
+greenlet==3.5.6
+h11==0.16.0
+httptools==0.9.0
+idna==3.22
+numpy==2.2.6
+opentelemetry-api==1.46.2
+pandas==2.3.3
+pydantic==2.14.4
+pydantic_core==2.50.5
+python-dateutil==3.0.0
+python-dotenv==1.2.5
+pytz==2026.6
+PyYAML==6.0.5
+six==1.17.0
+SQLAlchemy==2.0.59
+starlette==1.7.0
+typing-inspection==0.4.5
+typing_extensions==4.16.0
+tzdata==2026.6
+uvicorn==0.54.0
+watchfiles==1.3.0
+websockets==16.1.1
+
+langgraph>=0.2,<1.0
+# OpenAI-compatible HTTP transport pointed only at local Ollama (/v1).
+langchain-openai>=0.2,<1.0
+# Official MCP Python SDK: Streamable HTTP server and compatible client.
+mcp>=1.30,<2.0
+email-validator>=2.0,<3.0

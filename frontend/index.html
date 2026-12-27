@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#f7f7f1" />
+    <meta name="description" content="A thoughtful food ordering companion that knows your preferences." />
+    <title>Twiggy Genie — a little magic for mealtime</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="/app/styles.css" />
+    <script src="/app/app.js" defer></script>
+  </head>
+  <body>
+    <main id="authScreen" class="auth-shell">
+      <section class="auth-story" aria-label="Twiggy Genie introduction">
+        <a class="brand brand-light" href="/app/" aria-label="Twiggy Genie home">
+          <span class="brand-mark" aria-hidden="true">t</span>
+          <span>Twiggy <b>Genie</b></span>
+        </a>
+        <div class="story-copy">
+          <p class="eyebrow">YOUR TABLE, YOUR WAY</p>
+          <h1>A little magic<br />for <em>mealtime.</em></h1>
+          <p>Good food, picked with care. Tell Twiggy what you’re craving and let’s find your next favorite.</p>
+        </div>
+        <div class="story-note"><span class="note-spark">✳</span><span>Thoughtful picks.<br />Made around you.</span></div>
+        <div class="story-orbit orbit-one"></div><div class="story-orbit orbit-two"></div>
+      </section>
+
+      <section class="auth-panel">
+        <div class="auth-card">
+          <div class="auth-heading">
+            <p class="eyebrow">WELCOME TO YOUR FOOD CORNER</p>
+            <h2 id="authTitle">Let’s get you settled.</h2>
+            <p id="authSubtitle">Sign in to pick up where your appetite left off.</p>
+          </div>
+          <div class="auth-tabs" role="tablist" aria-label="Account access">
+            <button class="auth-tab is-active" type="button" data-mode="login" role="tab" aria-selected="true">Sign in</button>
+            <button class="auth-tab" type="button" data-mode="signup" role="tab" aria-selected="false">Create account</button>
+          </div>
+          <form id="authForm" novalidate>
+            <label class="field-label" for="email">Email address</label>
+            <input id="email" name="email" type="email" autocomplete="email" placeholder="you@example.com" required />
+            <label class="field-label" for="password">Password</label>
+            <input id="password" name="password" type="password" autocomplete="current-password" placeholder="At least 8 characters" minlength="8" required />
+            <div id="signupFields" class="signup-fields" hidden>
+              <label class="field-label" for="diet">How do you eat?</label>
+              <select id="diet" name="diet">
+                <option value="veg">Vegetarian</option>
+                <option value="jain">Jain</option>
+                <option value="eggetarian">Eggetarian</option>
+                <option value="nonveg">No restriction</option>
+              </select>
+              <label class="field-label" for="allergens">Allergens to avoid <span>(optional)</span></label>
+              <input id="allergens" name="allergens" type="text" placeholder="Peanut, dairy, soy…" />
+              <div class="form-row">
+                <div><label class="field-label" for="city">Your city</label><input id="city" name="city" type="text" placeholder="Bengaluru" /></div>
+                <div><label class="field-label" for="budget">Meal budget <span>(₹)</span></label><input id="budget" name="budget" type="number" min="1" step="50" value="500" /></div>
+              </div>
+              <p class="privacy-note">Your food preferences help us filter every suggestion before it reaches you.</p>
+            </div>
+            <button id="authSubmit" class="button button-primary auth-submit" type="submit">Sign in <span aria-hidden="true">↗</span></button>
+            <p id="authError" class="form-error" role="alert" hidden></p>
+          </form>
+          <p class="auth-footnote">By continuing, you agree to let Twiggy make dinner a little easier.</p>
+        </div>
+      </section>
+    </main>
+
+    <div id="appScreen" class="app-shell" hidden>
+      <aside class="sidebar">
+        <a class="brand" href="/app/" aria-label="Twiggy Genie home">
+          <span class="brand-mark" aria-hidden="true">t</span><span>Twiggy <b>Genie</b></span>
+        </a>
+        <div class="sidebar-intro"><p class="eyebrow">YOUR FOOD COMPANION</p><h2>What sounds<br />good today?</h2><p>Tell me what you’re in the mood for. I’ll take your preferences from there.</p></div>
+        <div class="preference-card">
+          <span class="preference-icon" aria-hidden="true">✳</span>
+          <div><p class="preference-title">Your preferences</p><p id="profileSummary" class="preference-detail">Loading your profile…</p></div>
+        </div>
+        <div class="sidebar-bottom">
+          <button id="locationButton" class="location-button" type="button" aria-label="Use my location" title="Use my location"><span class="pin-icon" aria-hidden="true">⌖</span><span><b id="locationTitle">Use my location</b><small id="locationText">Find nearby places</small></span><span class="location-arrow" aria-hidden="true">→</span></button>
+          <div class="account-row"><span id="accountAvatar" class="account-avatar">T</span><span id="accountEmail" class="account-email">Your account</span><button id="logoutButton" class="icon-button logout-button" type="button" aria-label="Sign out" title="Sign out">↗</button></div>
+        </div>
+      </aside>
+
+      <section class="conversation" aria-label="Twiggy Genie chat">
+        <header class="chat-header">
+          <div class="assistant-presence"><span class="assistant-avatar" aria-hidden="true"><span>t</span></span><div><h1>Twiggy</h1><p><span class="status-dot"></span> Here to help with your next bite</p></div></div>
+          <div class="header-actions"><span class="secure-label"><span aria-hidden="true">✳</span> Your preferences are in good hands</span><button id="clearChatButton" class="icon-button clear-button" type="button" aria-label="Start a new conversation" title="New conversation">＋</button></div>
+        </header>
+        <div id="chatMessages" class="chat-messages" aria-live="polite" aria-relevant="additions text">
+          <div class="message assistant-message welcome-message">
+            <div class="message-avatar" aria-hidden="true">t</div>
+            <div class="message-content"><div class="message-meta"><b>Twiggy</b><span>just now</span></div><div class="message-bubble"><p>Hi there! I’m Twiggy, your food ordering genie. Tell me what you’re craving, or ask me to find a restaurant, explore a menu, or check your cart.</p></div><div class="suggestion-row"><button class="suggestion-chip" type="button">Find me a cozy dinner</button><button class="suggestion-chip" type="button">Show my cart</button><button class="suggestion-chip" type="button">Recommend something</button></div></div>
+          </div>
+        </div>
+        <div id="typingIndicator" class="typing-indicator" hidden><span></span><span></span><span></span><small>Twiggy is thinking</small></div>
+        <div class="composer-wrap">
+          <div id="locationNotice" class="location-notice" hidden><span>⌖</span><span id="locationNoticeText">Searching near your location</span><button id="clearLocationButton" type="button" aria-label="Remove location">×</button></div>
+          <form id="chatForm" class="chat-composer">
+            <textarea id="chatInput" rows="1" maxlength="3000" aria-label="Message Twiggy" placeholder="Tell Twiggy what you’re craving…"></textarea>
+            <div class="composer-tools"><span class="composer-hint">Twiggy checks your diet, allergens and budget with every pick.</span><button id="sendButton" class="send-button" type="submit" aria-label="Send message"><span>Send</span><span aria-hidden="true">↗</span></button></div>
+          </form>
+          <p class="composer-disclaimer">Always check the dish details before ordering. Orders are placed only after you confirm.</p>
+        </div>
+      </section>
+    </div>
+  </body>
+</html>

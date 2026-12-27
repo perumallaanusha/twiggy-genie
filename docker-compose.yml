@@ -1,0 +1,20 @@
+services:
+  twiggy-genie:
+    build: .
+    ports:
+      - "8000:8000"
+    environment:
+      TWIGGY_LLM_PROVIDER: ${TWIGGY_LLM_PROVIDER:-ollama}
+      TWIGGY_LLM_MODEL: ${TWIGGY_LLM_MODEL:-llama3.2:3b}
+      TWIGGY_LLM_BASE_URL: ${TWIGGY_LLM_BASE_URL:-http://host.docker.internal:11434/v1}
+      TWIGGY_LLM_API_KEY: ${TWIGGY_LLM_API_KEY:-ollama}
+      TWIGGY_LLM_TIMEOUT: ${TWIGGY_LLM_TIMEOUT:-180}
+      TWIGGY_LLM_CONTEXT_LENGTH: ${TWIGGY_LLM_CONTEXT_LENGTH:-1024}
+      TWIGGY_DATABASE_URL: sqlite:////app/data-store/twiggy_genie.db
+      TWIGGY_CORS_ORIGINS: ${TWIGGY_CORS_ORIGINS:-http://localhost:8000}
+    volumes:
+      - twiggy-data:/app/data-store
+    restart: unless-stopped
+
+volumes:
+  twiggy-data:

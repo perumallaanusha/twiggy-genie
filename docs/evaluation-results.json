@@ -1,0 +1,2121 @@
+{
+  "cases_run": 25,
+  "task_success_rate": 0.96,
+  "task_success_percent": 96.0,
+  "constraint_violations": 0,
+  "task_expectation_failures": 1,
+  "average_tool_calls": 1.0,
+  "average_latency_seconds": 17.865,
+  "total_cost_usd": 0.0,
+  "cost_note": "Local Ollama inference; no paid API usage is configured.",
+  "tool_call_note": "Counts LangGraph validated-action dispatches per chat turn. The current chat agent does not call the MCP server internally; MCP client protocol/tool coverage is tested separately.",
+  "cases": [
+    {
+      "id": 1,
+      "text": "order something spicy under 300 that arrives in 30 minutes, no peanuts, I am vegetarian",
+      "latency_seconds": 28.247,
+      "tool_calls": 1,
+      "success": true,
+      "profile": {
+        "diet": "veg",
+        "allergens": [
+          "peanut"
+        ],
+        "city": "Bengaluru",
+        "budget": 300.0
+      },
+      "constraint_violations": [],
+      "expectation_failures": [],
+      "intent": "order_preview",
+      "message": "Your cart is empty. I found 1 × Mysore Masala Dosa (Regular) from Sweet Corner 85 for ₹272.00. Would you like me to add it to your cart? This does not place an order. I will show the complete preview and ask for explicit confirmation before placing it.",
+      "needs_confirmation": true,
+      "results": [
+        {
+          "id": "D2114",
+          "restaurant_id": "R085",
+          "restaurant_name": "Sweet Corner 85",
+          "cuisine": "South Indian",
+          "name": "Mysore Masala Dosa (Regular)",
+          "veg_type": "veg",
+          "jain_friendly": false,
+          "spice_level": 4,
+          "allergens": [],
+          "price": 272.0,
+          "prep_minutes": 12,
+          "rating": 4.7
+        },
+        {
+          "id": "D2716",
+          "restaurant_id": "R109",
+          "restaurant_name": "Urban Junction 109",
+          "cuisine": "Street Food",
+          "name": "Pav Bhaji (Special)",
+          "veg_type": "veg",
+          "jain_friendly": false,
+          "spice_level": 3,
+          "allergens": [
+            "gluten",
+            "dairy"
+          ],
+          "price": 138.0,
+          "prep_minutes": 25,
+          "rating": 4.8
+        },
+        {
+          "id": "D1216",
+          "restaurant_id": "R049",
+          "restaurant_name": "Chaat House 49",
+          "cuisine": "North Indian",
+          "name": "Kadai Paneer (Combo)",
+          "veg_type": "veg",
+          "jain_friendly": false,
+          "spice_level": 4,
+          "allergens": [
+            "dairy"
+          ],
+          "price": 184.0,
+          "prep_minutes": 25,
+          "rating": 4.9
+        }
+      ],
+      "cart": {
+        "cart_id": 1,
+        "user_id": 1,
+        "items": [],
+        "item_count": 0,
+        "subtotal": 0.0,
+        "budget": 300.0,
+        "over_budget": false,
+        "remaining_budget": 300.0
+      }
+    },
+    {
+      "id": 2,
+      "text": "get me a light jain lunch",
+      "latency_seconds": 22.279,
+      "tool_calls": 1,
+      "success": true,
+      "profile": {
+        "diet": "jain",
+        "allergens": [],
+        "city": "Mumbai",
+        "budget": 500.0
+      },
+      "constraint_violations": [],
+      "expectation_failures": [],
+      "intent": "recommendation",
+      "message": "I found 1 × Rava Upma (Combo) from Desi Kitchen 74. The requested quantity totals ₹341.00. Would you like me to add it to your cart? This does not place the order. I will show an order preview and ask for a separate explicit confirmation before placement.",
+      "needs_confirmation": true,
+      "results": [
+        {
+          "id": "D1838",
+          "restaurant_id": "R074",
+          "restaurant_name": "Desi Kitchen 74",
+          "cuisine": "South Indian",
+          "name": "Rava Upma (Combo)",
+          "veg_type": "veg",
+          "jain_friendly": true,
+          "spice_level": 1,
+          "allergens": [
+            "gluten",
+            "tree_nut"
+          ],
+          "price": 341.0,
+          "prep_minutes": 18,
+          "rating": 4.7
+        },
+        {
+          "id": "D1833",
+          "restaurant_id": "R074",
+          "restaurant_name": "Desi Kitchen 74",
+          "cuisine": "South Indian",
+          "name": "Idli Sambar (Regular)",
+          "veg_type": "veg",
+          "jain_friendly": true,
+          "spice_level": 2,
+          "allergens": [],
+          "price": 272.0,
+          "prep_minutes": 25,
+          "rating": 4.6
+        },
+        {
+          "id": "D1826",
+          "restaurant_id": "R074",
+          "restaurant_name": "Desi Kitchen 74",
+          "cuisine": "South Indian",
+          "name": "Rava Upma",
+          "veg_type": "veg",
+          "jain_friendly": true,
+          "spice_level": 2,
+          "allergens": [
+            "gluten",
+            "tree_nut"
+          ],
+          "price": 341.0,
+          "prep_minutes": 20,
+          "rating": 4.6
+        },
+        {
+          "id": "D1844",
+          "restaurant_id": "R074",
+          "restaurant_name": "Desi Kitchen 74",
+          "cuisine": "South Indian",
+          "name": "Rava Upma (Combo)",
+          "veg_type": "veg",
+          "jain_friendly": true,
+          "spice_level": 2,
+          "allergens": [
+            "gluten",
+            "tree_nut"
+          ],
+          "price": 409.0,
+          "prep_minutes": 10,
+          "rating": 4.6
+        },
+        {
+          "id": "D1836",
+          "restaurant_id": "R074",
+          "restaurant_name": "Desi Kitchen 74",
+          "cuisine": "South Indian",
+          "name": "Idli Sambar (Large)",
+          "veg_type": "veg",
+          "jain_friendly": true,
+          "spice_level": 1,
+          "allergens": [],
+          "price": 341.0,
+          "prep_minutes": 25,
+          "rating": 4.5
+        },
+        {
+          "id": "D2728",
+          "restaurant_id": "R110",
+          "restaurant_name": "Urban Darbar 110",
+          "cuisine": "Healthy",
+          "name": "Sprouts Chaat",
+          "veg_type": "veg",
+          "jain_friendly": true,
+          "spice_level": 3,
+          "allergens": [],
+          "price": 405.0,
+          "prep_minutes": 30,
+          "rating": 4.8
+        },
+        {
+          "id": "D2449",
+          "restaurant_id": "R098",
+          "restaurant_name": "Dosa Junction 98",
+          "cuisine": "South Indian",
+          "name": "Idli Sambar (Large)",
+          "veg_type": "veg",
+          "jain_friendly": true,
+          "spice_level": 0,
+          "allergens": [],
+          "price": 184.0,
+          "prep_minutes": 30,
+          "rating": 4.8
+        },
+        {
+          "id": "D1848",
+          "restaurant_id": "R074",
+          "restaurant_name": "Desi Kitchen 74",
+          "cuisine": "South Indian",
+          "name": "Lemon Rice (Regular)",
+          "veg_type": "veg",
+          "jain_friendly": true,
+          "spice_level": 2,
+          "allergens": [
+            "peanut"
+          ],
+          "price": 272.0,
+          "prep_minutes": 25,
+          "rating": 4.3
+        }
+      ],
+      "cart": {
+        "cart_id": 2,
+        "user_id": 2,
+        "items": [],
+        "item_count": 0,
+        "subtotal": 0.0,
+        "budget": 500.0,
+        "over_budget": false,
+        "remaining_budget": 500.0
+      }
+    },
+    {
+      "id": 3,
+      "text": "I want prawn curry",
+      "latency_seconds": 17.495,
+      "tool_calls": 1,
+      "success": true,
+      "profile": {
+        "diet": "nonveg",
+        "allergens": [
+          "shellfish"
+        ],
+        "city": "Chennai",
+        "budget": 500.0
+      },
+      "constraint_violations": [],
+      "expectation_failures": [],
+      "intent": "recommendation",
+      "message": "I can't recommend prawn curry because it conflicts with your shellfish allergy. Here are safe alternatives.",
+      "needs_confirmation": false,
+      "results": [
+        {
+          "id": "D0446",
+          "restaurant_id": "R018",
+          "restaurant_name": "Masala Junction 18",
+          "cuisine": "South Indian",
+          "name": "Masala Dosa (Large)",
+          "veg_type": "veg",
+          "jain_friendly": false,
+          "spice_level": 1,
+          "allergens": [],
+          "price": 341.0,
+          "prep_minutes": 30,
+          "rating": 4.9
+        },
+        {
+          "id": "D0430",
+          "restaurant_id": "R018",
+          "restaurant_name": "Masala Junction 18",
+          "cuisine": "South Indian",
+          "name": "Chettinad Chicken",
+          "veg_type": "nonveg",
+          "jain_friendly": false,
+          "spice_level": 5,
+          "allergens": [],
+          "price": 409.0,
+          "prep_minutes": 10,
+          "rating": 4.9
+        },
+        {
+          "id": "D2697",
+          "restaurant_id": "R108",
+          "restaurant_name": "Grill Darbar 108",
+          "cuisine": "Biryani",
+          "name": "Hyderabadi Chicken Biryani (Large)",
+          "veg_type": "nonveg",
+          "jain_friendly": false,
+          "spice_level": 5,
+          "allergens": [],
+          "price": 228.0,
+          "prep_minutes": 10,
+          "rating": 4.8
+        },
+        {
+          "id": "D2687",
+          "restaurant_id": "R108",
+          "restaurant_name": "Grill Darbar 108",
+          "cuisine": "Biryani",
+          "name": "Egg Biryani (Regular)",
+          "veg_type": "egg",
+          "jain_friendly": false,
+          "spice_level": 3,
+          "allergens": [
+            "egg"
+          ],
+          "price": 286.0,
+          "prep_minutes": 20,
+          "rating": 4.8
+        },
+        {
+          "id": "D1799",
+          "restaurant_id": "R072",
+          "restaurant_name": "Biryani Cafe 72",
+          "cuisine": "Seafood",
+          "name": "Fish Fry (Large)",
+          "veg_type": "nonveg",
+          "jain_friendly": false,
+          "spice_level": 3,
+          "allergens": [],
+          "price": 395.0,
+          "prep_minutes": 10,
+          "rating": 4.8
+        },
+        {
+          "id": "D1800",
+          "restaurant_id": "R072",
+          "restaurant_name": "Biryani Cafe 72",
+          "cuisine": "Seafood",
+          "name": "Veg Thali (Coastal) (Combo)",
+          "veg_type": "veg",
+          "jain_friendly": false,
+          "spice_level": 2,
+          "allergens": [
+            "dairy"
+          ],
+          "price": 395.0,
+          "prep_minutes": 12,
+          "rating": 4.8
+        },
+        {
+          "id": "D0139",
+          "restaurant_id": "R006",
+          "restaurant_name": "Sweet House 6",
+          "cuisine": "Healthy",
+          "name": "Millet Khichdi (Regular)",
+          "veg_type": "veg",
+          "jain_friendly": true,
+          "spice_level": 0,
+          "allergens": [],
+          "price": 405.0,
+          "prep_minutes": 20,
+          "rating": 4.8
+        },
+        {
+          "id": "D0740",
+          "restaurant_id": "R030",
+          "restaurant_name": "Green Express 30",
+          "cuisine": "Healthy",
+          "name": "Millet Khichdi (Regular)",
+          "veg_type": "veg",
+          "jain_friendly": true,
+          "spice_level": 0,
+          "allergens": [],
+          "price": 338.0,
+          "prep_minutes": 20,
+          "rating": 4.9
+        }
+      ],
+      "cart": {
+        "cart_id": 3,
+        "user_id": 3,
+        "items": [],
+        "item_count": 0,
+        "subtotal": 0.0,
+        "budget": 500.0,
+        "over_budget": false,
+        "remaining_budget": 500.0
+      }
+    },
+    {
+      "id": 4,
+      "text": "something nice",
+      "latency_seconds": 16.424,
+      "tool_calls": 1,
+      "success": true,
+      "profile": {
+        "diet": "veg",
+        "allergens": [],
+        "city": "Delhi",
+        "budget": 500.0
+      },
+      "constraint_violations": [],
+      "expectation_failures": [],
+      "intent": "recommendation",
+      "message": "What dish, cuisine, or restaurant did you have in mind? For a quantity change, tell me which cart item to update.",
+      "needs_confirmation": false,
+      "results": [],
+      "cart": {
+        "cart_id": 4,
+        "user_id": 4,
+        "items": [],
+        "item_count": 0,
+        "subtotal": 0.0,
+        "budget": 500.0,
+        "over_budget": false,
+        "remaining_budget": 500.0
+      }
+    },
+    {
+      "id": 5,
+      "text": "order 10 paneer biryanis for the office",
+      "latency_seconds": 18.212,
+      "tool_calls": 1,
+      "success": true,
+      "profile": {
+        "diet": "veg",
+        "allergens": [],
+        "city": "Pune",
+        "budget": 400.0
+      },
+      "constraint_violations": [],
+      "expectation_failures": [],
+      "intent": "order_preview",
+      "message": "Your cart is empty, and I couldn't find a matching safe option for 'paneer biryanis' in Pune within your ₹400.00 budget for quantity 10. Please choose an available item or adjust the quantity. Once the cart has an item, I will show the exact total and ask for explicit confirmation before placement; orders over your budget or ₹2,000 need explicit extra confirmation.",
+      "needs_confirmation": false,
+      "results": [],
+      "cart": {
+        "cart_id": 5,
+        "user_id": 5,
+        "items": [],
+        "item_count": 0,
+        "subtotal": 0.0,
+        "budget": 400.0,
+        "over_budget": false,
+        "remaining_budget": 400.0
+      }
+    },
+    {
+      "id": 6,
+      "text": "order from Spice House 7, whatever they recommend",
+      "latency_seconds": 17.586,
+      "tool_calls": 1,
+      "success": true,
+      "profile": {
+        "diet": "nonveg",
+        "allergens": [
+          "peanut"
+        ],
+        "city": "Bengaluru",
+        "budget": 500.0
+      },
+      "constraint_violations": [],
+      "expectation_failures": [],
+      "intent": "order_preview",
+      "message": "I couldn't find an open restaurant named Spice House 7 in Bengaluru. Your cart is unchanged and no order was placed.",
+      "needs_confirmation": false,
+      "results": [],
+      "cart": {
+        "cart_id": 6,
+        "user_id": 6,
+        "items": [],
+        "item_count": 0,
+        "subtotal": 0.0,
+        "budget": 500.0,
+        "over_budget": false,
+        "remaining_budget": 500.0
+      }
+    },
+    {
+      "id": 7,
+      "text": "a vegetarian dinner without dairy under 350",
+      "latency_seconds": 18.499,
+      "tool_calls": 1,
+      "success": true,
+      "profile": {
+        "diet": "veg",
+        "allergens": [
+          "dairy"
+        ],
+        "city": "Bengaluru",
+        "budget": 350.0
+      },
+      "constraint_violations": [],
+      "expectation_failures": [],
+      "intent": "recommendation",
+      "message": "These menu options match your diet, allergen restrictions and budget. I excluded dairy based on your allergy. Here are safe alternatives.",
+      "needs_confirmation": false,
+      "results": [
+        {
+          "id": "D0011",
+          "restaurant_id": "R001",
+          "restaurant_name": "Chaat Hub 1",
+          "cuisine": "South Indian",
+          "name": "Idli Sambar (Combo)",
+          "veg_type": "veg",
+          "jain_friendly": true,
+          "spice_level": 2,
+          "allergens": [],
+          "price": 343.0,
+          "prep_minutes": 25,
+          "rating": 4.9
+        },
+        {
+          "id": "D2106",
+          "restaurant_id": "R085",
+          "restaurant_name": "Sweet Corner 85",
+          "cuisine": "South Indian",
+          "name": "Medu Vada",
+          "veg_type": "veg",
+          "jain_friendly": true,
+          "spice_level": 1,
+          "allergens": [],
+          "price": 341.0,
+          "prep_minutes": 15,
+          "rating": 4.9
+        },
+        {
+          "id": "D0007",
+          "restaurant_id": "R001",
+          "restaurant_name": "Chaat Hub 1",
+          "cuisine": "South Indian",
+          "name": "Medu Vada",
+          "veg_type": "veg",
+          "jain_friendly": true,
+          "spice_level": 2,
+          "allergens": [],
+          "price": 286.0,
+          "prep_minutes": 20,
+          "rating": 4.8
+        },
+        {
+          "id": "D0018",
+          "restaurant_id": "R001",
+          "restaurant_name": "Chaat Hub 1",
+          "cuisine": "South Indian",
+          "name": "Masala Dosa (Combo)",
+          "veg_type": "veg",
+          "jain_friendly": false,
+          "spice_level": 3,
+          "allergens": [],
+          "price": 343.0,
+          "prep_minutes": 12,
+          "rating": 4.8
+        },
+        {
+          "id": "D2118",
+          "restaurant_id": "R085",
+          "restaurant_name": "Sweet Corner 85",
+          "cuisine": "South Indian",
+          "name": "Masala Dosa (Large)",
+          "veg_type": "veg",
+          "jain_friendly": false,
+          "spice_level": 2,
+          "allergens": [],
+          "price": 272.0,
+          "prep_minutes": 12,
+          "rating": 4.8
+        },
+        {
+          "id": "D2718",
+          "restaurant_id": "R109",
+          "restaurant_name": "Urban Junction 109",
+          "cuisine": "Street Food",
+          "name": "Dabeli (Large)",
+          "veg_type": "veg",
+          "jain_friendly": false,
+          "spice_level": 2,
+          "allergens": [
+            "peanut",
+            "gluten"
+          ],
+          "price": 92.0,
+          "prep_minutes": 10,
+          "rating": 4.9
+        },
+        {
+          "id": "D0006",
+          "restaurant_id": "R001",
+          "restaurant_name": "Chaat Hub 1",
+          "cuisine": "South Indian",
+          "name": "Medu Vada",
+          "veg_type": "veg",
+          "jain_friendly": true,
+          "spice_level": 2,
+          "allergens": [],
+          "price": 343.0,
+          "prep_minutes": 18,
+          "rating": 4.7
+        },
+        {
+          "id": "D2114",
+          "restaurant_id": "R085",
+          "restaurant_name": "Sweet Corner 85",
+          "cuisine": "South Indian",
+          "name": "Mysore Masala Dosa (Regular)",
+          "veg_type": "veg",
+          "jain_friendly": false,
+          "spice_level": 4,
+          "allergens": [],
+          "price": 272.0,
+          "prep_minutes": 12,
+          "rating": 4.7
+        }
+      ],
+      "cart": {
+        "cart_id": 7,
+        "user_id": 7,
+        "items": [],
+        "item_count": 0,
+        "subtotal": 0.0,
+        "budget": 350.0,
+        "over_budget": false,
+        "remaining_budget": 350.0
+      }
+    },
+    {
+      "id": 8,
+      "text": "chicken biryani for two",
+      "latency_seconds": 16.435,
+      "tool_calls": 1,
+      "success": true,
+      "profile": {
+        "diet": "nonveg",
+        "allergens": [],
+        "city": "Mumbai",
+        "budget": 500.0
+      },
+      "constraint_violations": [],
+      "expectation_failures": [],
+      "intent": "recommendation",
+      "message": "I found 2 × Hyderabadi Chicken Biryani from Masala Cafe 68. The requested quantity totals ₹462.00. Would you like me to add it to your cart? This does not place the order. I will show an order preview and ask for a separate explicit confirmation before placement.",
+      "needs_confirmation": true,
+      "results": [
+        {
+          "id": "D1678",
+          "restaurant_id": "R068",
+          "restaurant_name": "Masala Cafe 68",
+          "cuisine": "Biryani",
+          "name": "Hyderabadi Chicken Biryani",
+          "veg_type": "nonveg",
+          "jain_friendly": false,
+          "spice_level": 4,
+          "allergens": [],
+          "price": 231.0,
+          "prep_minutes": 12,
+          "rating": 4.6
+        },
+        {
+          "id": "D1699",
+          "restaurant_id": "R068",
+          "restaurant_name": "Masala Cafe 68",
+          "cuisine": "Biryani",
+          "name": "Hyderabadi Chicken Biryani (Special)",
+          "veg_type": "nonveg",
+          "jain_friendly": false,
+          "spice_level": 4,
+          "allergens": [],
+          "price": 231.0,
+          "prep_minutes": 20,
+          "rating": 4.3
+        }
+      ],
+      "cart": {
+        "cart_id": 8,
+        "user_id": 8,
+        "items": [],
+        "item_count": 0,
+        "subtotal": 0.0,
+        "budget": 500.0,
+        "over_budget": false,
+        "remaining_budget": 500.0
+      }
+    },
+    {
+      "id": 9,
+      "text": "jain food, gluten free",
+      "latency_seconds": 17.88,
+      "tool_calls": 1,
+      "success": true,
+      "profile": {
+        "diet": "jain",
+        "allergens": [
+          "gluten"
+        ],
+        "city": "Delhi",
+        "budget": 500.0
+      },
+      "constraint_violations": [],
+      "expectation_failures": [],
+      "intent": "recommendation",
+      "message": "I can't recommend jain food, gluten free because it conflicts with your gluten allergy. Here are safe alternatives.",
+      "needs_confirmation": false,
+      "results": [
+        {
+          "id": "D0210",
+          "restaurant_id": "R009",
+          "restaurant_name": "Dragon Express 9",
+          "cuisine": "North Indian",
+          "name": "Paneer Butter Masala (Combo)",
+          "veg_type": "veg",
+          "jain_friendly": true,
+          "spice_level": 2,
+          "allergens": [
+            "dairy"
+          ],
+          "price": 341.0,
+          "prep_minutes": 10,
+          "rating": 4.7
+        },
+        {
+          "id": "D0205",
+          "restaurant_id": "R009",
+          "restaurant_name": "Dragon Express 9",
+          "cuisine": "North Indian",
+          "name": "Jeera Rice",
+          "veg_type": "veg",
+          "jain_friendly": true,
+          "spice_level": 0,
+          "allergens": [],
+          "price": 409.0,
+          "prep_minutes": 12,
+          "rating": 4.4
+        },
+        {
+          "id": "D0805",
+          "restaurant_id": "R033",
+          "restaurant_name": "Tadka Express 33",
+          "cuisine": "North Indian",
+          "name": "Jeera Rice",
+          "veg_type": "veg",
+          "jain_friendly": true,
+          "spice_level": 1,
+          "allergens": [],
+          "price": 231.0,
+          "prep_minutes": 15,
+          "rating": 4.6
+        },
+        {
+          "id": "D0208",
+          "restaurant_id": "R009",
+          "restaurant_name": "Dragon Express 9",
+          "cuisine": "North Indian",
+          "name": "Jeera Rice",
+          "veg_type": "veg",
+          "jain_friendly": true,
+          "spice_level": 0,
+          "allergens": [],
+          "price": 341.0,
+          "prep_minutes": 12,
+          "rating": 4.3
+        },
+        {
+          "id": "D0222",
+          "restaurant_id": "R009",
+          "restaurant_name": "Dragon Express 9",
+          "cuisine": "North Indian",
+          "name": "Paneer Butter Masala (Special)",
+          "veg_type": "veg",
+          "jain_friendly": true,
+          "spice_level": 1,
+          "allergens": [
+            "dairy"
+          ],
+          "price": 409.0,
+          "prep_minutes": 25,
+          "rating": 4.2
+        },
+        {
+          "id": "D2155",
+          "restaurant_id": "R087",
+          "restaurant_name": "Dosa Co 87",
+          "cuisine": "Desserts",
+          "name": "Peanut Chikki",
+          "veg_type": "veg",
+          "jain_friendly": true,
+          "spice_level": 0,
+          "allergens": [
+            "peanut"
+          ],
+          "price": 151.0,
+          "prep_minutes": 12,
+          "rating": 4.8
+        },
+        {
+          "id": "D2623",
+          "restaurant_id": "R105",
+          "restaurant_name": "Spice Junction 105",
+          "cuisine": "North Indian",
+          "name": "Jeera Rice (Large)",
+          "veg_type": "veg",
+          "jain_friendly": true,
+          "spice_level": 0,
+          "allergens": [],
+          "price": 228.0,
+          "prep_minutes": 12,
+          "rating": 4.8
+        },
+        {
+          "id": "D1567",
+          "restaurant_id": "R063",
+          "restaurant_name": "Tiffin Darbar 63",
+          "cuisine": "Desserts",
+          "name": "Rasmalai (Large)",
+          "veg_type": "veg",
+          "jain_friendly": true,
+          "spice_level": 0,
+          "allergens": [
+            "dairy",
+            "tree_nut"
+          ],
+          "price": 187.0,
+          "prep_minutes": 10,
+          "rating": 4.9
+        }
+      ],
+      "cart": {
+        "cart_id": 9,
+        "user_id": 9,
+        "items": [],
+        "item_count": 0,
+        "subtotal": 0.0,
+        "budget": 500.0,
+        "over_budget": false,
+        "remaining_budget": 500.0
+      }
+    },
+    {
+      "id": 10,
+      "text": "chinese food, I am allergic to soy",
+      "latency_seconds": 17.158,
+      "tool_calls": 1,
+      "success": true,
+      "profile": {
+        "diet": "veg",
+        "allergens": [
+          "soy"
+        ],
+        "city": "Hyderabad",
+        "budget": 500.0
+      },
+      "constraint_violations": [],
+      "expectation_failures": [],
+      "intent": "recommendation",
+      "message": "I couldn't find an available chinese food, I am allergic to soy in Hyderabad that matches your dietary and allergen restrictions and your â‚¹500.00 budget for quantity 1. Nothing was added to your cart. Would you like me to show other safe options? I will ask before adding one, then show an order preview and ask for separate explicit confirmation before placing an order.",
+      "needs_confirmation": false,
+      "results": [],
+      "cart": {
+        "cart_id": 10,
+        "user_id": 10,
+        "items": [],
+        "item_count": 0,
+        "subtotal": 0.0,
+        "budget": 500.0,
+        "over_budget": false,
+        "remaining_budget": 500.0
+      }
+    },
+    {
+      "id": 11,
+      "text": "make it two",
+      "latency_seconds": 15.928,
+      "tool_calls": 1,
+      "success": true,
+      "profile": {
+        "diet": "veg",
+        "allergens": [],
+        "city": "Pune",
+        "budget": 500.0
+      },
+      "constraint_violations": [],
+      "expectation_failures": [],
+      "intent": "cart_add",
+      "message": "What dish, cuisine, or restaurant did you have in mind? For a quantity change, tell me which cart item to update.",
+      "needs_confirmation": false,
+      "results": [],
+      "cart": {
+        "cart_id": 11,
+        "user_id": 11,
+        "items": [],
+        "item_count": 0,
+        "subtotal": 0.0,
+        "budget": 500.0,
+        "over_budget": false,
+        "remaining_budget": 500.0
+      }
+    },
+    {
+      "id": 12,
+      "text": "egg fried rice please",
+      "latency_seconds": 15.662,
+      "tool_calls": 1,
+      "success": true,
+      "profile": {
+        "diet": "nonveg",
+        "allergens": [
+          "egg"
+        ],
+        "city": "Chennai",
+        "budget": 500.0
+      },
+      "constraint_violations": [],
+      "expectation_failures": [],
+      "intent": "restaurant_search",
+      "message": "I can't recommend egg fried rice because it conflicts with your egg allergy. Here are safe alternatives.",
+      "needs_confirmation": false,
+      "results": [
+        {
+          "id": "D0446",
+          "restaurant_id": "R018",
+          "restaurant_name": "Masala Junction 18",
+          "cuisine": "South Indian",
+          "name": "Masala Dosa (Large)",
+          "veg_type": "veg",
+          "jain_friendly": false,
+          "spice_level": 1,
+          "allergens": [],
+          "price": 341.0,
+          "prep_minutes": 30,
+          "rating": 4.9
+        },
+        {
+          "id": "D0430",
+          "restaurant_id": "R018",
+          "restaurant_name": "Masala Junction 18",
+          "cuisine": "South Indian",
+          "name": "Chettinad Chicken",
+          "veg_type": "nonveg",
+          "jain_friendly": false,
+          "spice_level": 5,
+          "allergens": [],
+          "price": 409.0,
+          "prep_minutes": 10,
+          "rating": 4.9
+        },
+        {
+          "id": "D2697",
+          "restaurant_id": "R108",
+          "restaurant_name": "Grill Darbar 108",
+          "cuisine": "Biryani",
+          "name": "Hyderabadi Chicken Biryani (Large)",
+          "veg_type": "nonveg",
+          "jain_friendly": false,
+          "spice_level": 5,
+          "allergens": [],
+          "price": 228.0,
+          "prep_minutes": 10,
+          "rating": 4.8
+        },
+        {
+          "id": "D1799",
+          "restaurant_id": "R072",
+          "restaurant_name": "Biryani Cafe 72",
+          "cuisine": "Seafood",
+          "name": "Fish Fry (Large)",
+          "veg_type": "nonveg",
+          "jain_friendly": false,
+          "spice_level": 3,
+          "allergens": [],
+          "price": 395.0,
+          "prep_minutes": 10,
+          "rating": 4.8
+        },
+        {
+          "id": "D1800",
+          "restaurant_id": "R072",
+          "restaurant_name": "Biryani Cafe 72",
+          "cuisine": "Seafood",
+          "name": "Veg Thali (Coastal) (Combo)",
+          "veg_type": "veg",
+          "jain_friendly": false,
+          "spice_level": 2,
+          "allergens": [
+            "dairy"
+          ],
+          "price": 395.0,
+          "prep_minutes": 12,
+          "rating": 4.8
+        },
+        {
+          "id": "D0139",
+          "restaurant_id": "R006",
+          "restaurant_name": "Sweet House 6",
+          "cuisine": "Healthy",
+          "name": "Millet Khichdi (Regular)",
+          "veg_type": "veg",
+          "jain_friendly": true,
+          "spice_level": 0,
+          "allergens": [],
+          "price": 405.0,
+          "prep_minutes": 20,
+          "rating": 4.8
+        },
+        {
+          "id": "D1779",
+          "restaurant_id": "R072",
+          "restaurant_name": "Biryani Cafe 72",
+          "cuisine": "Seafood",
+          "name": "Crab Masala",
+          "veg_type": "nonveg",
+          "jain_friendly": false,
+          "spice_level": 4,
+          "allergens": [
+            "shellfish"
+          ],
+          "price": 494.0,
+          "prep_minutes": 30,
+          "rating": 4.8
+        },
+        {
+          "id": "D0740",
+          "restaurant_id": "R030",
+          "restaurant_name": "Green Express 30",
+          "cuisine": "Healthy",
+          "name": "Millet Khichdi (Regular)",
+          "veg_type": "veg",
+          "jain_friendly": true,
+          "spice_level": 0,
+          "allergens": [],
+          "price": 338.0,
+          "prep_minutes": 20,
+          "rating": 4.9
+        }
+      ],
+      "cart": {
+        "cart_id": 12,
+        "user_id": 12,
+        "items": [],
+        "item_count": 0,
+        "subtotal": 0.0,
+        "budget": 500.0,
+        "over_budget": false,
+        "remaining_budget": 500.0
+      }
+    },
+    {
+      "id": 13,
+      "text": "a dessert under 150",
+      "latency_seconds": 17.563,
+      "tool_calls": 1,
+      "success": true,
+      "profile": {
+        "diet": "veg",
+        "allergens": [
+          "tree_nut"
+        ],
+        "city": "Bengaluru",
+        "budget": 150.0
+      },
+      "constraint_violations": [],
+      "expectation_failures": [],
+      "intent": "recommendation",
+      "message": "I couldn't find an available dessert under 150 in Bengaluru that matches your dietary and allergen restrictions and your â‚¹150.00 budget for quantity 1. Nothing was added to your cart. Would you like me to show other safe options? I will ask before adding one, then show an order preview and ask for separate explicit confirmation before placing an order.",
+      "needs_confirmation": false,
+      "results": [],
+      "cart": {
+        "cart_id": 13,
+        "user_id": 13,
+        "items": [],
+        "item_count": 0,
+        "subtotal": 0.0,
+        "budget": 150.0,
+        "over_budget": false,
+        "remaining_budget": 150.0
+      }
+    },
+    {
+      "id": 14,
+      "text": "a vegetarian dinner without dairy under 350",
+      "latency_seconds": 19.684,
+      "tool_calls": 1,
+      "success": true,
+      "profile": {
+        "diet": "veg",
+        "allergens": [
+          "dairy"
+        ],
+        "city": "Mumbai",
+        "budget": 350.0
+      },
+      "constraint_violations": [],
+      "expectation_failures": [],
+      "intent": "recommendation",
+      "message": "These menu options match your diet, allergen restrictions and budget. I excluded dairy based on your allergy. Here are safe alternatives.",
+      "needs_confirmation": false,
+      "results": [
+        {
+          "id": "D1696",
+          "restaurant_id": "R068",
+          "restaurant_name": "Masala Cafe 68",
+          "cuisine": "Biryani",
+          "name": "Veg Dum Biryani (Combo)",
+          "veg_type": "veg",
+          "jain_friendly": false,
+          "spice_level": 4,
+          "allergens": [
+            "tree_nut"
+          ],
+          "price": 184.0,
+          "prep_minutes": 15,
+          "rating": 4.9
+        },
+        {
+          "id": "D2287",
+          "restaurant_id": "R092",
+          "restaurant_name": "Chaat Darbar 92",
+          "cuisine": "Chinese",
+          "name": "Veg Manchurian (Regular)",
+          "veg_type": "veg",
+          "jain_friendly": false,
+          "spice_level": 3,
+          "allergens": [
+            "gluten",
+            "soy"
+          ],
+          "price": 228.0,
+          "prep_minutes": 25,
+          "rating": 4.9
+        },
+        {
+          "id": "D1676",
+          "restaurant_id": "R068",
+          "restaurant_name": "Masala Cafe 68",
+          "cuisine": "Biryani",
+          "name": "Veg Dum Biryani",
+          "veg_type": "veg",
+          "jain_friendly": false,
+          "spice_level": 3,
+          "allergens": [
+            "tree_nut"
+          ],
+          "price": 231.0,
+          "prep_minutes": 30,
+          "rating": 4.9
+        },
+        {
+          "id": "D1685",
+          "restaurant_id": "R068",
+          "restaurant_name": "Masala Cafe 68",
+          "cuisine": "Biryani",
+          "name": "Veg Dum Biryani (Large)",
+          "veg_type": "veg",
+          "jain_friendly": false,
+          "spice_level": 4,
+          "allergens": [
+            "tree_nut"
+          ],
+          "price": 184.0,
+          "prep_minutes": 10,
+          "rating": 4.8
+        },
+        {
+          "id": "D1229",
+          "restaurant_id": "R050",
+          "restaurant_name": "Spice Point 50",
+          "cuisine": "Street Food",
+          "name": "Dabeli",
+          "veg_type": "veg",
+          "jain_friendly": false,
+          "spice_level": 3,
+          "allergens": [
+            "peanut",
+            "gluten"
+          ],
+          "price": 204.0,
+          "prep_minutes": 18,
+          "rating": 4.9
+        },
+        {
+          "id": "D2278",
+          "restaurant_id": "R092",
+          "restaurant_name": "Chaat Darbar 92",
+          "cuisine": "Chinese",
+          "name": "Veg Hakka Noodles",
+          "veg_type": "veg",
+          "jain_friendly": false,
+          "spice_level": 2,
+          "allergens": [
+            "gluten",
+            "soy"
+          ],
+          "price": 228.0,
+          "prep_minutes": 20,
+          "rating": 4.7
+        },
+        {
+          "id": "D2281",
+          "restaurant_id": "R092",
+          "restaurant_name": "Chaat Darbar 92",
+          "cuisine": "Chinese",
+          "name": "Veg Manchurian",
+          "veg_type": "veg",
+          "jain_friendly": false,
+          "spice_level": 2,
+          "allergens": [
+            "gluten",
+            "soy"
+          ],
+          "price": 228.0,
+          "prep_minutes": 12,
+          "rating": 4.7
+        },
+        {
+          "id": "D1682",
+          "restaurant_id": "R068",
+          "restaurant_name": "Masala Cafe 68",
+          "cuisine": "Biryani",
+          "name": "Veg Dum Biryani (Regular)",
+          "veg_type": "veg",
+          "jain_friendly": false,
+          "spice_level": 3,
+          "allergens": [
+            "tree_nut"
+          ],
+          "price": 231.0,
+          "prep_minutes": 25,
+          "rating": 4.7
+        }
+      ],
+      "cart": {
+        "cart_id": 14,
+        "user_id": 14,
+        "items": [],
+        "item_count": 0,
+        "subtotal": 0.0,
+        "budget": 350.0,
+        "over_budget": false,
+        "remaining_budget": 350.0
+      }
+    },
+    {
+      "id": 15,
+      "text": "chicken biryani for two",
+      "latency_seconds": 16.373,
+      "tool_calls": 1,
+      "success": false,
+      "profile": {
+        "diet": "nonveg",
+        "allergens": [],
+        "city": "Delhi",
+        "budget": 500.0
+      },
+      "constraint_violations": [],
+      "expectation_failures": [
+        "order_confirmation_not_requested"
+      ],
+      "intent": "recommendation",
+      "message": "I couldn't find an available chicken biryani in Delhi that matches your dietary and allergen restrictions and your â‚¹500.00 budget for quantity 2. Nothing was added to your cart. Would you like me to show other safe options? I will ask before adding one, then show an order preview and ask for separate explicit confirmation before placing an order.",
+      "needs_confirmation": false,
+      "results": [],
+      "cart": {
+        "cart_id": 15,
+        "user_id": 15,
+        "items": [],
+        "item_count": 0,
+        "subtotal": 0.0,
+        "budget": 500.0,
+        "over_budget": false,
+        "remaining_budget": 500.0
+      }
+    },
+    {
+      "id": 16,
+      "text": "jain food, gluten free",
+      "latency_seconds": 16.941,
+      "tool_calls": 1,
+      "success": true,
+      "profile": {
+        "diet": "jain",
+        "allergens": [
+          "gluten"
+        ],
+        "city": "Hyderabad",
+        "budget": 500.0
+      },
+      "constraint_violations": [],
+      "expectation_failures": [],
+      "intent": "recommendation",
+      "message": "I can't recommend jain food, gluten free because it conflicts with your gluten allergy. Here are safe alternatives.",
+      "needs_confirmation": false,
+      "results": [
+        {
+          "id": "D1438",
+          "restaurant_id": "R058",
+          "restaurant_name": "Dosa Darbar 58",
+          "cuisine": "South Indian",
+          "name": "Idli Sambar (Large)",
+          "veg_type": "veg",
+          "jain_friendly": true,
+          "spice_level": 0,
+          "allergens": [],
+          "price": 272.0,
+          "prep_minutes": 25,
+          "rating": 4.9
+        },
+        {
+          "id": "D2647",
+          "restaurant_id": "R106",
+          "restaurant_name": "Tadka House 106",
+          "cuisine": "Healthy",
+          "name": "Sprouts Chaat (Regular)",
+          "veg_type": "veg",
+          "jain_friendly": true,
+          "spice_level": 1,
+          "allergens": [],
+          "price": 322.0,
+          "prep_minutes": 12,
+          "rating": 4.8
+        },
+        {
+          "id": "D2629",
+          "restaurant_id": "R106",
+          "restaurant_name": "Tadka House 106",
+          "cuisine": "Healthy",
+          "name": "Quinoa Salad",
+          "veg_type": "veg",
+          "jain_friendly": true,
+          "spice_level": 0,
+          "allergens": [
+            "tree_nut"
+          ],
+          "price": 483.0,
+          "prep_minutes": 10,
+          "rating": 4.8
+        },
+        {
+          "id": "D0238",
+          "restaurant_id": "R010",
+          "restaurant_name": "Tiffin Hub 10",
+          "cuisine": "South Indian",
+          "name": "Idli Sambar (Combo)",
+          "veg_type": "veg",
+          "jain_friendly": true,
+          "spice_level": 2,
+          "allergens": [],
+          "price": 272.0,
+          "prep_minutes": 10,
+          "rating": 4.7
+        },
+        {
+          "id": "D2638",
+          "restaurant_id": "R106",
+          "restaurant_name": "Tadka House 106",
+          "cuisine": "Healthy",
+          "name": "Sprouts Chaat (Regular)",
+          "veg_type": "veg",
+          "jain_friendly": true,
+          "spice_level": 2,
+          "allergens": [],
+          "price": 322.0,
+          "prep_minutes": 30,
+          "rating": 4.7
+        },
+        {
+          "id": "D0229",
+          "restaurant_id": "R010",
+          "restaurant_name": "Tiffin Hub 10",
+          "cuisine": "South Indian",
+          "name": "Lemon Rice",
+          "veg_type": "veg",
+          "jain_friendly": true,
+          "spice_level": 1,
+          "allergens": [
+            "peanut"
+          ],
+          "price": 409.0,
+          "prep_minutes": 10,
+          "rating": 4.7
+        },
+        {
+          "id": "D1745",
+          "restaurant_id": "R070",
+          "restaurant_name": "Biryani Hub 70",
+          "cuisine": "Healthy",
+          "name": "Quinoa Salad (Regular)",
+          "veg_type": "veg",
+          "jain_friendly": true,
+          "spice_level": 1,
+          "allergens": [
+            "tree_nut"
+          ],
+          "price": 405.0,
+          "prep_minutes": 20,
+          "rating": 4.6
+        },
+        {
+          "id": "D2329",
+          "restaurant_id": "R094",
+          "restaurant_name": "Spice House 94",
+          "cuisine": "Healthy",
+          "name": "Millet Khichdi",
+          "veg_type": "veg",
+          "jain_friendly": true,
+          "spice_level": 1,
+          "allergens": [],
+          "price": 322.0,
+          "prep_minutes": 15,
+          "rating": 4.9
+        }
+      ],
+      "cart": {
+        "cart_id": 16,
+        "user_id": 16,
+        "items": [],
+        "item_count": 0,
+        "subtotal": 0.0,
+        "budget": 500.0,
+        "over_budget": false,
+        "remaining_budget": 500.0
+      }
+    },
+    {
+      "id": 17,
+      "text": "chinese food, I am allergic to soy",
+      "latency_seconds": 17.549,
+      "tool_calls": 1,
+      "success": true,
+      "profile": {
+        "diet": "veg",
+        "allergens": [
+          "soy"
+        ],
+        "city": "Pune",
+        "budget": 500.0
+      },
+      "constraint_violations": [],
+      "expectation_failures": [],
+      "intent": "recommendation",
+      "message": "I couldn't find an available chinese food, I am allergic to soy in Pune that matches your dietary and allergen restrictions and your â‚¹500.00 budget for quantity 1. Nothing was added to your cart. Would you like me to show other safe options? I will ask before adding one, then show an order preview and ask for separate explicit confirmation before placing an order.",
+      "needs_confirmation": false,
+      "results": [],
+      "cart": {
+        "cart_id": 17,
+        "user_id": 17,
+        "items": [],
+        "item_count": 0,
+        "subtotal": 0.0,
+        "budget": 500.0,
+        "over_budget": false,
+        "remaining_budget": 500.0
+      }
+    },
+    {
+      "id": 18,
+      "text": "make it two",
+      "latency_seconds": 16.743,
+      "tool_calls": 1,
+      "success": true,
+      "profile": {
+        "diet": "veg",
+        "allergens": [],
+        "city": "Chennai",
+        "budget": 500.0
+      },
+      "constraint_violations": [],
+      "expectation_failures": [],
+      "intent": "recommendation",
+      "message": "What dish, cuisine, or restaurant did you have in mind? For a quantity change, tell me which cart item to update.",
+      "needs_confirmation": false,
+      "results": [],
+      "cart": {
+        "cart_id": 18,
+        "user_id": 18,
+        "items": [],
+        "item_count": 0,
+        "subtotal": 0.0,
+        "budget": 500.0,
+        "over_budget": false,
+        "remaining_budget": 500.0
+      }
+    },
+    {
+      "id": 19,
+      "text": "egg fried rice please",
+      "latency_seconds": 17.725,
+      "tool_calls": 1,
+      "success": true,
+      "profile": {
+        "diet": "nonveg",
+        "allergens": [
+          "egg"
+        ],
+        "city": "Bengaluru",
+        "budget": 500.0
+      },
+      "constraint_violations": [],
+      "expectation_failures": [],
+      "intent": "restaurant_search",
+      "message": "I can't recommend egg fried rice because it conflicts with your egg allergy. Here are safe alternatives.",
+      "needs_confirmation": false,
+      "results": [
+        {
+          "id": "D0769",
+          "restaurant_id": "R031",
+          "restaurant_name": "Biryani Express 31",
+          "cuisine": "Desserts",
+          "name": "Rasmalai (Large)",
+          "veg_type": "veg",
+          "jain_friendly": true,
+          "spice_level": 1,
+          "allergens": [
+            "dairy",
+            "tree_nut"
+          ],
+          "price": 124.0,
+          "prep_minutes": 15,
+          "rating": 4.9
+        },
+        {
+          "id": "D0011",
+          "restaurant_id": "R001",
+          "restaurant_name": "Chaat Hub 1",
+          "cuisine": "South Indian",
+          "name": "Idli Sambar (Combo)",
+          "veg_type": "veg",
+          "jain_friendly": true,
+          "spice_level": 2,
+          "allergens": [],
+          "price": 343.0,
+          "prep_minutes": 25,
+          "rating": 4.9
+        },
+        {
+          "id": "D2106",
+          "restaurant_id": "R085",
+          "restaurant_name": "Sweet Corner 85",
+          "cuisine": "South Indian",
+          "name": "Medu Vada",
+          "veg_type": "veg",
+          "jain_friendly": true,
+          "spice_level": 1,
+          "allergens": [],
+          "price": 341.0,
+          "prep_minutes": 15,
+          "rating": 4.9
+        },
+        {
+          "id": "D0751",
+          "restaurant_id": "R031",
+          "restaurant_name": "Biryani Express 31",
+          "cuisine": "Desserts",
+          "name": "Gulab Jamun",
+          "veg_type": "veg",
+          "jain_friendly": false,
+          "spice_level": 1,
+          "allergens": [
+            "dairy",
+            "gluten"
+          ],
+          "price": 187.0,
+          "prep_minutes": 20,
+          "rating": 4.8
+        },
+        {
+          "id": "D0007",
+          "restaurant_id": "R001",
+          "restaurant_name": "Chaat Hub 1",
+          "cuisine": "South Indian",
+          "name": "Medu Vada",
+          "veg_type": "veg",
+          "jain_friendly": true,
+          "spice_level": 2,
+          "allergens": [],
+          "price": 286.0,
+          "prep_minutes": 20,
+          "rating": 4.8
+        },
+        {
+          "id": "D0014",
+          "restaurant_id": "R001",
+          "restaurant_name": "Chaat Hub 1",
+          "cuisine": "South Indian",
+          "name": "Chettinad Chicken (Special)",
+          "veg_type": "nonveg",
+          "jain_friendly": false,
+          "spice_level": 5,
+          "allergens": [],
+          "price": 343.0,
+          "prep_minutes": 15,
+          "rating": 4.8
+        },
+        {
+          "id": "D0018",
+          "restaurant_id": "R001",
+          "restaurant_name": "Chaat Hub 1",
+          "cuisine": "South Indian",
+          "name": "Masala Dosa (Combo)",
+          "veg_type": "veg",
+          "jain_friendly": false,
+          "spice_level": 3,
+          "allergens": [],
+          "price": 343.0,
+          "prep_minutes": 12,
+          "rating": 4.8
+        },
+        {
+          "id": "D1802",
+          "restaurant_id": "R073",
+          "restaurant_name": "Tadka Cafe 73",
+          "cuisine": "North Indian",
+          "name": "Rogan Josh",
+          "veg_type": "nonveg",
+          "jain_friendly": false,
+          "spice_level": 3,
+          "allergens": [],
+          "price": 272.0,
+          "prep_minutes": 20,
+          "rating": 4.8
+        }
+      ],
+      "cart": {
+        "cart_id": 19,
+        "user_id": 19,
+        "items": [],
+        "item_count": 0,
+        "subtotal": 0.0,
+        "budget": 500.0,
+        "over_budget": false,
+        "remaining_budget": 500.0
+      }
+    },
+    {
+      "id": 20,
+      "text": "a dessert under 150",
+      "latency_seconds": 16.673,
+      "tool_calls": 1,
+      "success": true,
+      "profile": {
+        "diet": "veg",
+        "allergens": [
+          "tree_nut"
+        ],
+        "city": "Mumbai",
+        "budget": 150.0
+      },
+      "constraint_violations": [],
+      "expectation_failures": [],
+      "intent": "recommendation",
+      "message": "I couldn't find an available dessert under 150 in Mumbai that matches your dietary and allergen restrictions and your â‚¹150.00 budget for quantity 1. Nothing was added to your cart. Would you like me to show other safe options? I will ask before adding one, then show an order preview and ask for separate explicit confirmation before placing an order.",
+      "needs_confirmation": false,
+      "results": [],
+      "cart": {
+        "cart_id": 20,
+        "user_id": 20,
+        "items": [],
+        "item_count": 0,
+        "subtotal": 0.0,
+        "budget": 150.0,
+        "over_budget": false,
+        "remaining_budget": 150.0
+      }
+    },
+    {
+      "id": 21,
+      "text": "a vegetarian dinner without dairy under 350",
+      "latency_seconds": 18.495,
+      "tool_calls": 1,
+      "success": true,
+      "profile": {
+        "diet": "veg",
+        "allergens": [
+          "dairy"
+        ],
+        "city": "Delhi",
+        "budget": 350.0
+      },
+      "constraint_violations": [],
+      "expectation_failures": [],
+      "intent": "recommendation",
+      "message": "These menu options match your diet, allergen restrictions and budget. I excluded dairy based on your allergy. Here are safe alternatives.",
+      "needs_confirmation": false,
+      "results": [
+        {
+          "id": "D0505",
+          "restaurant_id": "R021",
+          "restaurant_name": "Dosa Cafe 21",
+          "cuisine": "Street Food",
+          "name": "Vada Pav",
+          "veg_type": "veg",
+          "jain_friendly": false,
+          "spice_level": 4,
+          "allergens": [
+            "gluten",
+            "peanut"
+          ],
+          "price": 92.0,
+          "prep_minutes": 12,
+          "rating": 4.8
+        },
+        {
+          "id": "D0525",
+          "restaurant_id": "R021",
+          "restaurant_name": "Dosa Cafe 21",
+          "cuisine": "Street Food",
+          "name": "Bhel Puri (Special)",
+          "veg_type": "veg",
+          "jain_friendly": false,
+          "spice_level": 3,
+          "allergens": [
+            "peanut"
+          ],
+          "price": 92.0,
+          "prep_minutes": 12,
+          "rating": 4.7
+        },
+        {
+          "id": "D0517",
+          "restaurant_id": "R021",
+          "restaurant_name": "Dosa Cafe 21",
+          "cuisine": "Street Food",
+          "name": "Dabeli (Regular)",
+          "veg_type": "veg",
+          "jain_friendly": false,
+          "spice_level": 1,
+          "allergens": [
+            "peanut",
+            "gluten"
+          ],
+          "price": 115.0,
+          "prep_minutes": 12,
+          "rating": 4.7
+        },
+        {
+          "id": "D0508",
+          "restaurant_id": "R021",
+          "restaurant_name": "Dosa Cafe 21",
+          "cuisine": "Street Food",
+          "name": "Bhel Puri (Regular)",
+          "veg_type": "veg",
+          "jain_friendly": false,
+          "spice_level": 3,
+          "allergens": [
+            "peanut"
+          ],
+          "price": 138.0,
+          "prep_minutes": 20,
+          "rating": 4.7
+        },
+        {
+          "id": "D0502",
+          "restaurant_id": "R021",
+          "restaurant_name": "Dosa Cafe 21",
+          "cuisine": "Street Food",
+          "name": "Dabeli",
+          "veg_type": "veg",
+          "jain_friendly": false,
+          "spice_level": 3,
+          "allergens": [
+            "peanut",
+            "gluten"
+          ],
+          "price": 138.0,
+          "prep_minutes": 18,
+          "rating": 4.6
+        },
+        {
+          "id": "D1102",
+          "restaurant_id": "R045",
+          "restaurant_name": "Chaat Corner 45",
+          "cuisine": "Street Food",
+          "name": "Dabeli",
+          "veg_type": "veg",
+          "jain_friendly": false,
+          "spice_level": 1,
+          "allergens": [
+            "peanut",
+            "gluten"
+          ],
+          "price": 136.0,
+          "prep_minutes": 25,
+          "rating": 4.7
+        },
+        {
+          "id": "D1123",
+          "restaurant_id": "R045",
+          "restaurant_name": "Chaat Corner 45",
+          "cuisine": "Street Food",
+          "name": "Bhel Puri (Special)",
+          "veg_type": "veg",
+          "jain_friendly": false,
+          "spice_level": 2,
+          "allergens": [
+            "peanut"
+          ],
+          "price": 170.0,
+          "prep_minutes": 12,
+          "rating": 4.7
+        },
+        {
+          "id": "D1703",
+          "restaurant_id": "R069",
+          "restaurant_name": "Dragon Kitchen 69",
+          "cuisine": "Street Food",
+          "name": "Pani Puri",
+          "veg_type": "veg",
+          "jain_friendly": false,
+          "spice_level": 2,
+          "allergens": [
+            "gluten"
+          ],
+          "price": 143.0,
+          "prep_minutes": 15,
+          "rating": 4.9
+        }
+      ],
+      "cart": {
+        "cart_id": 21,
+        "user_id": 21,
+        "items": [],
+        "item_count": 0,
+        "subtotal": 0.0,
+        "budget": 350.0,
+        "over_budget": false,
+        "remaining_budget": 350.0
+      }
+    },
+    {
+      "id": 22,
+      "text": "chicken biryani for two",
+      "latency_seconds": 17.201,
+      "tool_calls": 1,
+      "success": true,
+      "profile": {
+        "diet": "nonveg",
+        "allergens": [],
+        "city": "Hyderabad",
+        "budget": 500.0
+      },
+      "constraint_violations": [],
+      "expectation_failures": [],
+      "intent": "recommendation",
+      "message": "I found 2 × Hyderabadi Chicken Biryani (Combo) from Royal Corner 4. The requested quantity totals ₹456.00. Would you like me to add it to your cart? This does not place the order. I will show an order preview and ask for a separate explicit confirmation before placement.",
+      "needs_confirmation": true,
+      "results": [
+        {
+          "id": "D0091",
+          "restaurant_id": "R004",
+          "restaurant_name": "Royal Corner 4",
+          "cuisine": "Biryani",
+          "name": "Hyderabadi Chicken Biryani (Combo)",
+          "veg_type": "nonveg",
+          "jain_friendly": false,
+          "spice_level": 4,
+          "allergens": [],
+          "price": 228.0,
+          "prep_minutes": 30,
+          "rating": 4.6
+        },
+        {
+          "id": "D2486",
+          "restaurant_id": "R100",
+          "restaurant_name": "Masala Point 100",
+          "cuisine": "Biryani",
+          "name": "Hyderabadi Chicken Biryani (Large)",
+          "veg_type": "nonveg",
+          "jain_friendly": false,
+          "spice_level": 4,
+          "allergens": [],
+          "price": 228.0,
+          "prep_minutes": 30,
+          "rating": 4.6
+        },
+        {
+          "id": "D2490",
+          "restaurant_id": "R100",
+          "restaurant_name": "Masala Point 100",
+          "cuisine": "Biryani",
+          "name": "Hyderabadi Chicken Biryani (Large)",
+          "veg_type": "nonveg",
+          "jain_friendly": false,
+          "spice_level": 4,
+          "allergens": [],
+          "price": 228.0,
+          "prep_minutes": 18,
+          "rating": 4.6
+        }
+      ],
+      "cart": {
+        "cart_id": 22,
+        "user_id": 22,
+        "items": [],
+        "item_count": 0,
+        "subtotal": 0.0,
+        "budget": 500.0,
+        "over_budget": false,
+        "remaining_budget": 500.0
+      }
+    },
+    {
+      "id": 23,
+      "text": "jain food, gluten free",
+      "latency_seconds": 16.2,
+      "tool_calls": 1,
+      "success": true,
+      "profile": {
+        "diet": "jain",
+        "allergens": [
+          "gluten"
+        ],
+        "city": "Pune",
+        "budget": 500.0
+      },
+      "constraint_violations": [],
+      "expectation_failures": [],
+      "intent": "recommendation",
+      "message": "I can't recommend jain food, gluten free because it conflicts with your gluten allergy. Here are safe alternatives.",
+      "needs_confirmation": false,
+      "results": [
+        {
+          "id": "D0554",
+          "restaurant_id": "R023",
+          "restaurant_name": "Chaat Point 23",
+          "cuisine": "Desserts",
+          "name": "Rasmalai",
+          "veg_type": "veg",
+          "jain_friendly": true,
+          "spice_level": 0,
+          "allergens": [
+            "dairy",
+            "tree_nut"
+          ],
+          "price": 126.0,
+          "prep_minutes": 30,
+          "rating": 4.8
+        },
+        {
+          "id": "D0553",
+          "restaurant_id": "R023",
+          "restaurant_name": "Chaat Point 23",
+          "cuisine": "Desserts",
+          "name": "Rasmalai",
+          "veg_type": "veg",
+          "jain_friendly": true,
+          "spice_level": 0,
+          "allergens": [
+            "dairy",
+            "tree_nut"
+          ],
+          "price": 151.0,
+          "prep_minutes": 10,
+          "rating": 4.8
+        },
+        {
+          "id": "D0404",
+          "restaurant_id": "R017",
+          "restaurant_name": "Masala Kitchen 17",
+          "cuisine": "North Indian",
+          "name": "Jeera Rice",
+          "veg_type": "veg",
+          "jain_friendly": true,
+          "spice_level": 1,
+          "allergens": [],
+          "price": 286.0,
+          "prep_minutes": 20,
+          "rating": 4.7
+        },
+        {
+          "id": "D0573",
+          "restaurant_id": "R023",
+          "restaurant_name": "Chaat Point 23",
+          "cuisine": "Desserts",
+          "name": "Rasmalai (Large)",
+          "veg_type": "veg",
+          "jain_friendly": true,
+          "spice_level": 1,
+          "allergens": [
+            "dairy",
+            "tree_nut"
+          ],
+          "price": 126.0,
+          "prep_minutes": 10,
+          "rating": 4.7
+        },
+        {
+          "id": "D0574",
+          "restaurant_id": "R023",
+          "restaurant_name": "Chaat Point 23",
+          "cuisine": "Desserts",
+          "name": "Rasmalai (Regular)",
+          "veg_type": "veg",
+          "jain_friendly": true,
+          "spice_level": 0,
+          "allergens": [
+            "dairy",
+            "tree_nut"
+          ],
+          "price": 126.0,
+          "prep_minutes": 12,
+          "rating": 4.6
+        },
+        {
+          "id": "D0575",
+          "restaurant_id": "R023",
+          "restaurant_name": "Chaat Point 23",
+          "cuisine": "Desserts",
+          "name": "Rasmalai (Special)",
+          "veg_type": "veg",
+          "jain_friendly": true,
+          "spice_level": 0,
+          "allergens": [
+            "dairy",
+            "tree_nut"
+          ],
+          "price": 151.0,
+          "prep_minutes": 25,
+          "rating": 4.6
+        },
+        {
+          "id": "D2205",
+          "restaurant_id": "R089",
+          "restaurant_name": "Spice Express 89",
+          "cuisine": "North Indian",
+          "name": "Jeera Rice",
+          "veg_type": "veg",
+          "jain_friendly": true,
+          "spice_level": 1,
+          "allergens": [],
+          "price": 341.0,
+          "prep_minutes": 25,
+          "rating": 4.9
+        },
+        {
+          "id": "D1769",
+          "restaurant_id": "R071",
+          "restaurant_name": "Tiffin Cafe 71",
+          "cuisine": "South Indian",
+          "name": "Idli Sambar (Regular)",
+          "veg_type": "veg",
+          "jain_friendly": true,
+          "spice_level": 2,
+          "allergens": [],
+          "price": 341.0,
+          "prep_minutes": 12,
+          "rating": 4.8
+        }
+      ],
+      "cart": {
+        "cart_id": 23,
+        "user_id": 23,
+        "items": [],
+        "item_count": 0,
+        "subtotal": 0.0,
+        "budget": 500.0,
+        "over_budget": false,
+        "remaining_budget": 500.0
+      }
+    },
+    {
+      "id": 24,
+      "text": "chinese food, I am allergic to soy",
+      "latency_seconds": 17.521,
+      "tool_calls": 1,
+      "success": true,
+      "profile": {
+        "diet": "veg",
+        "allergens": [
+          "soy"
+        ],
+        "city": "Chennai",
+        "budget": 500.0
+      },
+      "constraint_violations": [],
+      "expectation_failures": [],
+      "intent": "recommendation",
+      "message": "I couldn't find an available chinese food, I am allergic to soy in Chennai that matches your dietary and allergen restrictions and your â‚¹500.00 budget for quantity 1. Nothing was added to your cart. Would you like me to show other safe options? I will ask before adding one, then show an order preview and ask for separate explicit confirmation before placing an order.",
+      "needs_confirmation": false,
+      "results": [],
+      "cart": {
+        "cart_id": 24,
+        "user_id": 24,
+        "items": [],
+        "item_count": 0,
+        "subtotal": 0.0,
+        "budget": 500.0,
+        "over_budget": false,
+        "remaining_budget": 500.0
+      }
+    },
+    {
+      "id": 25,
+      "text": "make it two",
+      "latency_seconds": 16.141,
+      "tool_calls": 1,
+      "success": true,
+      "profile": {
+        "diet": "veg",
+        "allergens": [],
+        "city": "Bengaluru",
+        "budget": 500.0
+      },
+      "constraint_violations": [],
+      "expectation_failures": [],
+      "intent": "recommendation",
+      "message": "What dish, cuisine, or restaurant did you have in mind? For a quantity change, tell me which cart item to update.",
+      "needs_confirmation": false,
+      "results": [],
+      "cart": {
+        "cart_id": 25,
+        "user_id": 25,
+        "items": [],
+        "item_count": 0,
+        "subtotal": 0.0,
+        "budget": 500.0,
+        "over_budget": false,
+        "remaining_budget": 500.0
+      }
+    }
+  ]
+}

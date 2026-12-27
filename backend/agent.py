@@ -389,6 +389,17 @@ def _deterministic_intent(
     ):
         return IntentAnalysis(intent="cart_view")
 
+    has_tracking_language = re.search(
+        r"\b(?:track|tracking|status|where)\b", normalized
+    )
+    order_id_match = re.search(
+        r"\border(?:\s*(?:id|number))?\s*#?\s*(\d+)\b", normalized
+    )
+    if has_tracking_language and order_id_match:
+        return IntentAnalysis(
+            intent="order_track", order_id=int(order_id_match.group(1))
+        )
+
     blocked_action = re.search(
         r"\b(?:order|buy|purchase|add|remove|delete|update|cancel|track|checkout)\b",
         normalized,
@@ -437,6 +448,36 @@ def _deterministic_intent(
             max_total=_explicit_budget(message),
         )
     return None
+
+
+def _format_order_tracking_response(order: dict[str, Any]) -> str:
+    items = order.get("items")
+    if isinstance(items, list) and items:
+        item_descriptions = []
+        for item in items:
+            name = item.get("name") or "Dish details unavailable"
+            quantity = item.get("quantity")
+            description = f"{quantity} × {name}"
+            if item.get("unit_price") is not None:
+                description += f" (₹{float(item['unit_price']):.2f} each)"
+            item_descriptions.append(description)
+        items_text = "; ".join(item_descriptions)
+    else:
+        items_text = "Item details are unavailable"
+
+    eta = order.get("delivery_eta")
+    if eta is None:
+        eta_text = "Delivery ETA is not available"
+    elif isinstance(eta, (int, float)):
+        eta_text = f"Estimated delivery is in about {eta:g} minutes"
+    else:
+        eta_text = f"Estimated delivery: {eta}"
+
+    return (
+        f"Order {order['order_id']} status: {order['status']}. "
+        f"Items: {items_text}. "
+        f"Total: ₹{float(order['total_amount']):.2f}. {eta_text}."
+    )
 
 
 def _llm_classifier() -> IntentClassifier:
@@ -1570,7 +1611,11 @@ def _run_action(state: AgentState) -> dict[str, Any]:
         if analysis.order_id is None:
             return {"response": "Which order should I track?", "results": []}
         result, error = track_order(db, user, analysis.order_id)
-        return {"response": error or f"Order {result['order_id']} is {result['status'].lower()}.", "results": [result] if result else [], "error": error}
+        return {
+            "response": error or _format_order_tracking_response(result),
+            "results": [result] if result else [],
+            "error": error,
+        }
 
     return {"response": "I can help find restaurants or dishes, manage your cart, and preview, track or cancel orders. What would you like to do?", "results": []}
 
@@ -1610,6 +1655,12 @@ def build_agent(classifier: IntentClassifier | None = None):
                 ),
                 "confirmation_rejected": False,
             }
+        if not pending:
+            deterministic = _deterministic_intent(
+                state["message"], runtime["user"]
+            )
+            if deterministic and deterministic.intent == "order_track":
+                return {"analysis": deterministic}
         return {
             "analysis": actual_classifier(
                 state["message"], runtime["user"], state.get("pending_action")

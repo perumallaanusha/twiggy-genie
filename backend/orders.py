@@ -248,11 +248,32 @@ def track_order(
     if not order:
         return None, "Order not found"
 
+    order_items = db.query(OrderItem, Dish, Restaurant).outerjoin(
+        Dish, OrderItem.dish_id == Dish.id
+    ).outerjoin(
+        Restaurant, Dish.restaurant_id == Restaurant.id
+    ).filter(
+        OrderItem.order_id == order.id
+    ).order_by(OrderItem.id).all()
+    items = [
+        {
+            "dish_id": item.dish_id,
+            "name": dish.name if dish else None,
+            "restaurant_name": restaurant.name if restaurant else None,
+            "quantity": item.quantity,
+            "unit_price": item.unit_price,
+            "item_total": round(float(item.unit_price) * item.quantity, 2),
+        }
+        for item, dish, restaurant in order_items
+    ]
+
     return {
         "order_id": order.id,
         "status": order.status,
         "total_amount": order.total_amount,
-        "created_at": order.created_at.isoformat()
+        "created_at": order.created_at.isoformat(),
+        "items": items,
+        "delivery_eta": None,
     }, None
 
 

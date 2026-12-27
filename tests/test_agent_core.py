@@ -27,7 +27,17 @@ from backend.agent import (
 )
 from backend.cart import get_cart_details
 from backend.database import Base
-from backend.models import Cart, CartItem, Dish, Order, OrderConfirmation, Restaurant, User
+from backend.models import (
+    Cart,
+    CartItem,
+    Dish,
+    Order,
+    OrderConfirmation,
+    OrderItem,
+    Restaurant,
+    User,
+)
+from backend.orders import track_order
 
 
 class AgentCoreContracts(unittest.TestCase):
@@ -655,6 +665,57 @@ class AgentCoreContracts(unittest.TestCase):
         self.assertEqual(
             self.db.query(Order).filter_by(id=order.id).one().status, "PLACED"
         )
+
+    def test_natural_order_tracking_phrasings_return_full_owned_order_details(self):
+        order = Order(user_id=self.user.id, status="PREPARING", total_amount=360)
+        self.db.add(order)
+        self.db.flush()
+        self.db.add(OrderItem(
+            order_id=order.id, dish_id=self.safe.id, quantity=2, unit_price=180
+        ))
+        self.db.commit()
+
+        def classifier(message, user, pending_action=None):
+            raise AssertionError("clear tracking requests should classify deterministically")
+
+        graph = build_agent(classifier)
+        for index, message in enumerate((
+            f"Track my order ID {order.id}",
+            f"Show me the current status of order ID {order.id}",
+        )):
+            with self.subTest(message=message):
+                result = invoke_agent(
+                    graph,
+                    message=message,
+                    db=self.db,
+                    user=self.user,
+                    session_id=f"tracking-{index}",
+                )
+                self.assertEqual(result["intent"], "order_track")
+                self.assertIn(f"Order {order.id} status: PREPARING", result["message"])
+                self.assertIn("2 × Paneer Bowl", result["message"])
+                self.assertIn("₹180.00 each", result["message"])
+                self.assertIn("Total: ₹360.00", result["message"])
+                self.assertIn("Delivery ETA is not available", result["message"])
+                tracked = result["results"][0]
+                self.assertEqual(tracked["items"][0]["dish_id"], self.safe.id)
+                self.assertIsNone(tracked["delivery_eta"])
+
+    def test_tracking_another_users_order_returns_not_found(self):
+        other_user = User(
+            diet="veg", allergens="[]", city="Mysuru", budget=500
+        )
+        self.db.add(other_user)
+        self.db.flush()
+        foreign_order = Order(
+            user_id=other_user.id, status="PLACED", total_amount=100
+        )
+        self.db.add(foreign_order)
+        self.db.commit()
+
+        result, error = track_order(self.db, self.user, foreign_order.id)
+        self.assertIsNone(result)
+        self.assertEqual(error, "Order not found")
 
     def test_compiled_langgraph_requires_confirmation_before_order_placement(self):
         def classifier(message, user, pending_action=None):

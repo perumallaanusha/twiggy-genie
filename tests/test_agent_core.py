@@ -10,9 +10,11 @@ from sqlalchemy.pool import StaticPool
 
 from backend.agent import (
     AgentConfigurationError,
+    AgentInferenceError,
     AgentModelUnavailable,
     AgentProviderUnavailable,
     IntentAnalysis,
+    _parse_openrouter_intent_response,
     _run_action,
     build_agent,
     invoke_agent,
@@ -644,9 +646,10 @@ class AgentCoreContracts(unittest.TestCase):
                 captured.update(kwargs)
 
             def with_structured_output(self, schema, **kwargs):
-                captured["schema"] = schema
-                captured["structured_output_options"] = kwargs
-                return self
+                raise AssertionError("OpenRouter free models must not be forced into JSON mode")
+
+            def invoke(self, messages):
+                return '{"intent":"recommendation","quantity":2}'
 
         with patch.dict(
             "os.environ",
@@ -668,7 +671,10 @@ class AgentCoreContracts(unittest.TestCase):
         self.assertEqual(captured["model"], "test/provider-model")
         self.assertEqual(captured["timeout"], 42)
         self.assertNotIn("extra_body", captured)
-        self.assertIs(captured["schema"], IntentAnalysis)
+        result = classifier("recommend a dish", self.user)
+        self.assertIsInstance(result, IntentAnalysis)
+        self.assertEqual(result.intent, "recommendation")
+        self.assertEqual(result.quantity, 2)
 
     def test_openrouter_defaults_to_free_model_and_official_base_url(self):
         captured = {}
@@ -678,8 +684,10 @@ class AgentCoreContracts(unittest.TestCase):
                 captured.update(kwargs)
 
             def with_structured_output(self, schema, **kwargs):
-                captured["schema"] = schema
-                return self
+                raise AssertionError("OpenRouter free models must not be forced into JSON mode")
+
+            def invoke(self, messages):
+                return '{"intent":"recommendation"}'
 
         with patch.dict(
             "os.environ",
@@ -692,7 +700,47 @@ class AgentCoreContracts(unittest.TestCase):
         self.assertEqual(captured["model"], "openrouter/free")
         self.assertEqual(captured["base_url"], "https://openrouter.ai/api/v1")
         self.assertNotIn("extra_body", captured)
-        self.assertIs(captured["schema"], IntentAnalysis)
+        self.assertEqual(classifier("recommend dinner", self.user).intent, "recommendation")
+
+    def test_openrouter_json_parser_validates_valid_json(self):
+        result = _parse_openrouter_intent_response(
+            '{"intent":"recommendation","quantity":2}'
+        )
+        self.assertIsInstance(result, IntentAnalysis)
+        self.assertEqual(result.intent, "recommendation")
+        self.assertEqual(result.quantity, 2)
+
+    def test_openrouter_json_parser_rejects_invalid_json(self):
+        with self.assertRaises(ValueError):
+            _parse_openrouter_intent_response('{"intent": "recommendation",')
+
+    def test_openrouter_invalid_json_becomes_agent_inference_error(self):
+        class InvalidJsonModel:
+            def __init__(self, **kwargs):
+                pass
+
+            def with_structured_output(self, schema, **kwargs):
+                raise AssertionError("OpenRouter should use JSON text validation")
+
+            def invoke(self, messages):
+                return "This is not JSON"
+
+        with patch.dict(
+            "os.environ",
+            {"TWIGGY_LLM_PROVIDER": "openrouter", "TWIGGY_LLM_API_KEY": "test-key"},
+            clear=True,
+        ):
+            with patch("langchain_openai.ChatOpenAI", InvalidJsonModel):
+                classifier = _llm_classifier()
+                with self.assertRaisesRegex(AgentInferenceError, "invalid JSON"):
+                    classifier("recommend dinner", self.user)
+
+    def test_openrouter_json_parser_requires_intent_and_defaults_optional_fields(self):
+        with self.assertRaisesRegex(ValueError, "missing the required intent"):
+            _parse_openrouter_intent_response('{"quantity": 2}')
+        result = _parse_openrouter_intent_response('{"intent":"recommendation"}')
+        self.assertEqual(result.quantity, 1)
+        self.assertIsNone(result.dish_query)
 
     def test_openrouter_requires_api_key(self):
         with patch.dict(

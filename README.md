@@ -59,7 +59,11 @@ TWIGGY_LLM_TIMEOUT=60
 ```
 
 `TWIGGY_LLM_CONTEXT_LENGTH` applies only to Ollama and should be omitted for
-OpenRouter. Local development remains on Ollama by default.
+OpenRouter. OpenRouter responses use an explicit JSON-only prompt followed by
+Pydantic `IntentAnalysis` validation instead of a provider-enforced JSON mode,
+which may not be supported by every model behind `openrouter/free`. Invalid or
+incomplete classifications are rejected before any agent action. Local
+development remains on Ollama by default.
 
 ### Database safety
 

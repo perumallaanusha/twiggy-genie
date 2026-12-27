@@ -14,7 +14,7 @@ import re
 from contextvars import ContextVar
 from typing import Any, Callable, Literal, TypedDict
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, ValidationError
 from sqlalchemy.orm import Session
 
 from backend.cart import (
@@ -118,6 +118,50 @@ class AgentInferenceError(RuntimeError):
     pass
 
 
+def _parse_openrouter_intent_response(response: Any) -> IntentAnalysis:
+    """Parse JSON text from models that don't support response-format forcing."""
+    content = getattr(response, "content", response)
+    if isinstance(content, list):
+        text_parts = []
+        for block in content:
+            if isinstance(block, str):
+                text_parts.append(block)
+            elif isinstance(block, dict) and block.get("type") == "text":
+                text_parts.append(str(block.get("text", "")))
+            elif getattr(block, "type", None) == "text":
+                text_parts.append(str(getattr(block, "text", "")))
+        content = "".join(text_parts)
+    if not isinstance(content, str) or not content.strip():
+        raise ValueError("OpenRouter returned an empty or non-text response")
+
+    text = content.strip()
+    fenced = re.fullmatch(r"```(?:json)?\s*(.*?)\s*```", text, re.IGNORECASE | re.DOTALL)
+    if fenced:
+        text = fenced.group(1)
+
+    def validate_payload(payload: Any) -> IntentAnalysis:
+        if not isinstance(payload, dict):
+            raise ValueError("OpenRouter response must be a JSON object")
+        if "intent" not in payload:
+            raise ValueError("OpenRouter response is missing the required intent field")
+        return IntentAnalysis.model_validate(payload)
+
+    try:
+        return validate_payload(json.loads(text))
+    except json.JSONDecodeError as direct_error:
+        # Some free models add a short preamble despite the JSON-only prompt.
+        decoder = json.JSONDecoder()
+        for index, char in enumerate(text):
+            if char != "{":
+                continue
+            try:
+                payload, _ = decoder.raw_decode(text[index:])
+            except json.JSONDecodeError:
+                continue
+            return validate_payload(payload)
+        raise ValueError("OpenRouter response did not contain valid JSON") from direct_error
+
+
 def _llm_classifier() -> IntentClassifier:
     provider = os.getenv("TWIGGY_LLM_PROVIDER", "ollama").strip().casefold()
     if provider not in {"ollama", "openrouter"}:
@@ -166,7 +210,7 @@ def _llm_classifier() -> IntentClassifier:
         "base_url": base_url,
         "api_key": api_key,
         "temperature": 0,
-        "max_tokens": 256,
+        "max_tokens": 256 if provider == "ollama" else 512,
         "timeout": timeout,
         "max_retries": 0,
     }
@@ -180,7 +224,11 @@ def _llm_classifier() -> IntentClassifier:
     model = ChatOpenAI(
         **model_options,
     )
-    parser = model.with_structured_output(IntentAnalysis, method="json_mode")
+    parser = (
+        model.with_structured_output(IntentAnalysis, method="json_mode")
+        if provider == "ollama"
+        else None
+    )
     system = (
         "You classify food-ordering requests and extract fields into one JSON object. "
         "Use recommendation for suggestions, restaurant_search to find venues, "
@@ -196,7 +244,8 @@ def _llm_classifier() -> IntentClassifier:
         "order_place means the user is explicitly confirming a previously shown preview. "
         "Extract latitude, longitude and radius_km only when the user explicitly provides them. "
         "For recommendations, copy an explicit spending limit to max_total and describe "
-        "the requested food in dish_query. Output valid JSON only, with no markdown. "
+        "the requested food in dish_query. Return exactly one valid JSON object, with "
+        "a required intent field and no markdown or surrounding prose. "
         "The exact JSON schema is: "
         + json.dumps(IntentAnalysis.model_json_schema(), ensure_ascii=False)
     )
@@ -220,9 +269,14 @@ def _llm_classifier() -> IntentClassifier:
             ),
         }
         try:
-            return parser.invoke(
-                [("system", system), ("human", json.dumps(context, ensure_ascii=False))]
-            )
+            messages = [
+                ("system", system),
+                ("human", json.dumps(context, ensure_ascii=False)),
+            ]
+            if provider == "ollama":
+                return parser.invoke(messages)
+            response = model.invoke(messages)
+            return _parse_openrouter_intent_response(response)
         except Exception as exc:
             status_code = getattr(exc, "status_code", None)
             error_name = type(exc).__name__.casefold()
@@ -234,6 +288,12 @@ def _llm_classifier() -> IntentClassifier:
                 status_code if status_code is not None else "unavailable",
                 type(exc).__name__,
             )
+            if provider == "openrouter" and isinstance(
+                exc, (json.JSONDecodeError, ValidationError, ValueError)
+            ):
+                raise AgentInferenceError(
+                    "OpenRouter returned invalid JSON for IntentAnalysis. The response was rejected."
+                ) from None
             if status_code in {401, 403}:
                 if provider == "openrouter":
                     message = (

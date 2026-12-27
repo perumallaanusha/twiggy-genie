@@ -52,7 +52,7 @@ it in `.env.example` or commit it:
 
 ```text
 TWIGGY_LLM_PROVIDER=openrouter
-TWIGGY_LLM_MODEL=openai/gpt-4o-mini
+TWIGGY_LLM_MODEL=openrouter/free
 TWIGGY_LLM_BASE_URL=https://openrouter.ai/api/v1
 TWIGGY_LLM_API_KEY=<your OpenRouter API key>
 TWIGGY_LLM_TIMEOUT=60

@@ -8,6 +8,7 @@ commerce, cart, and order functions; the model never receives database tools.
 from __future__ import annotations
 
 import json
+import logging
 import os
 import re
 from contextvars import ContextVar
@@ -42,6 +43,7 @@ from backend.orders import (
 _runtime_context: ContextVar[dict[str, Any] | None] = ContextVar(
     "twiggy_agent_runtime_context", default=None
 )
+logger = logging.getLogger(__name__)
 
 
 IntentName = Literal[
@@ -119,6 +121,7 @@ class AgentInferenceError(RuntimeError):
 def _llm_classifier() -> IntentClassifier:
     provider = os.getenv("TWIGGY_LLM_PROVIDER", "ollama").strip().casefold()
     if provider not in {"ollama", "openrouter"}:
+        logger.error("Unsupported LLM provider configured: %s", provider or "<empty>")
         raise AgentConfigurationError(
             "TWIGGY_LLM_PROVIDER must be either 'ollama' or 'openrouter'."
         )
@@ -136,7 +139,7 @@ def _llm_classifier() -> IntentClassifier:
             "base_url": "http://localhost:11434/v1",
         },
         "openrouter": {
-            "model": "openai/gpt-4o-mini",
+            "model": "openrouter/free",
             "base_url": "https://openrouter.ai/api/v1",
         },
     }
@@ -150,6 +153,7 @@ def _llm_classifier() -> IntentClassifier:
     if provider == "ollama":
         api_key = api_key or "ollama"
     elif not api_key:
+        logger.error("OpenRouter selected but TWIGGY_LLM_API_KEY is not configured")
         raise AgentConfigurationError(
             "TWIGGY_LLM_API_KEY is required when TWIGGY_LLM_PROVIDER=openrouter."
         )
@@ -223,6 +227,13 @@ def _llm_classifier() -> IntentClassifier:
             status_code = getattr(exc, "status_code", None)
             error_name = type(exc).__name__.casefold()
             error_text = str(exc).casefold()
+            logger.error(
+                "LLM inference failed provider=%s model=%s status_code=%s error_type=%s",
+                provider,
+                model_name,
+                status_code if status_code is not None else "unavailable",
+                type(exc).__name__,
+            )
             if status_code in {401, 403}:
                 if provider == "openrouter":
                     message = (
@@ -238,6 +249,10 @@ def _llm_classifier() -> IntentClassifier:
             if status_code == 429 and provider == "openrouter":
                 raise AgentProviderUnavailable(
                     "OpenRouter rate limit or account quota was reached. Check the account usage and try again later."
+                ) from exc
+            if status_code is not None and status_code >= 500:
+                raise AgentProviderUnavailable(
+                    f"{provider_label} returned HTTP {status_code}. Check provider status and try again."
                 ) from exc
             if status_code == 404 and ("model" in error_text or "not found" in error_text):
                 if provider == "ollama":

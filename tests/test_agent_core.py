@@ -670,6 +670,30 @@ class AgentCoreContracts(unittest.TestCase):
         self.assertNotIn("extra_body", captured)
         self.assertIs(captured["schema"], IntentAnalysis)
 
+    def test_openrouter_defaults_to_free_model_and_official_base_url(self):
+        captured = {}
+
+        class FakeModel:
+            def __init__(self, **kwargs):
+                captured.update(kwargs)
+
+            def with_structured_output(self, schema, **kwargs):
+                captured["schema"] = schema
+                return self
+
+        with patch.dict(
+            "os.environ",
+            {"TWIGGY_LLM_PROVIDER": "openrouter", "TWIGGY_LLM_API_KEY": "test-key"},
+            clear=True,
+        ):
+            with patch("langchain_openai.ChatOpenAI", FakeModel):
+                classifier = _llm_classifier()
+        self.assertTrue(callable(classifier))
+        self.assertEqual(captured["model"], "openrouter/free")
+        self.assertEqual(captured["base_url"], "https://openrouter.ai/api/v1")
+        self.assertNotIn("extra_body", captured)
+        self.assertIs(captured["schema"], IntentAnalysis)
+
     def test_openrouter_requires_api_key(self):
         with patch.dict(
             "os.environ", {"TWIGGY_LLM_PROVIDER": "openrouter"}, clear=True
@@ -719,6 +743,63 @@ class AgentCoreContracts(unittest.TestCase):
                 classifier = _llm_classifier()
                 with self.assertRaisesRegex(
                     AgentProviderUnavailable, "Could not reach OpenRouter"
+                ):
+                    classifier("recommend dinner", self.user)
+
+    def test_openrouter_rate_limit_is_logged_without_credentials(self):
+        class RateLimitError(Exception):
+            status_code = 429
+
+        class BrokenModel:
+            def __init__(self, **kwargs):
+                pass
+
+            def with_structured_output(self, schema, **kwargs):
+                return self
+
+            def invoke(self, messages):
+                raise RateLimitError("quota reached")
+
+        api_key = "test-openrouter-private-key"
+        with patch.dict(
+            "os.environ",
+            {"TWIGGY_LLM_PROVIDER": "openrouter", "TWIGGY_LLM_API_KEY": api_key},
+            clear=True,
+        ):
+            with patch("langchain_openai.ChatOpenAI", BrokenModel):
+                classifier = _llm_classifier()
+                with self.assertLogs("backend.agent", level="ERROR") as captured_logs:
+                    with self.assertRaisesRegex(
+                        AgentProviderUnavailable, "rate limit or account quota"
+                    ):
+                        classifier("recommend dinner", self.user)
+        self.assertTrue(any("provider=openrouter" in row for row in captured_logs.output))
+        self.assertTrue(any("status_code=429" in row for row in captured_logs.output))
+        self.assertFalse(any(api_key in row for row in captured_logs.output))
+
+    def test_openrouter_unavailable_model_has_provider_specific_error(self):
+        class NotFoundError(Exception):
+            status_code = 404
+
+        class BrokenModel:
+            def __init__(self, **kwargs):
+                pass
+
+            def with_structured_output(self, schema, **kwargs):
+                return self
+
+            def invoke(self, messages):
+                raise NotFoundError("model not found")
+
+        with patch.dict(
+            "os.environ",
+            {"TWIGGY_LLM_PROVIDER": "openrouter", "TWIGGY_LLM_API_KEY": "test-key"},
+            clear=True,
+        ):
+            with patch("langchain_openai.ChatOpenAI", BrokenModel):
+                classifier = _llm_classifier()
+                with self.assertRaisesRegex(
+                    AgentModelUnavailable, "OpenRouter model 'openrouter/free'"
                 ):
                     classifier("recommend dinner", self.user)
 

@@ -11,6 +11,7 @@ RUN python -m pip install --no-cache-dir -r requirements.txt
 COPY backend ./backend
 COPY data ./data
 COPY frontend ./frontend
+COPY mcp_server ./mcp_server
 COPY docker-entrypoint.sh ./docker-entrypoint.sh
 RUN chmod +x ./docker-entrypoint.sh
 

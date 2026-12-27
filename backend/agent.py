@@ -144,22 +144,57 @@ def _parse_openrouter_intent_response(response: Any) -> IntentAnalysis:
             raise ValueError("OpenRouter response must be a JSON object")
         if "intent" not in payload:
             raise ValueError("OpenRouter response is missing the required intent field")
-        return IntentAnalysis.model_validate(payload)
+        unexpected = set(payload) - set(IntentAnalysis.model_fields)
+        if unexpected:
+            raise ValueError("OpenRouter response contains fields outside IntentAnalysis")
+        return IntentAnalysis.model_validate(payload, strict=True)
+
+    # Find complete top-level objects while honoring JSON strings and escapes.
+    # This permits harmless prose/fences around one object without regex brace
+    # extraction or accepting a valid inner object from a malformed outer one.
+    objects = []
+    start = None
+    depth = 0
+    in_string = False
+    escaped = False
+    for index, char in enumerate(text):
+        if depth == 0:
+            if char == "{":
+                start = index
+                depth = 1
+                in_string = False
+                escaped = False
+            continue
+
+        if in_string:
+            if escaped:
+                escaped = False
+            elif char == "\\":
+                escaped = True
+            elif char == '"':
+                in_string = False
+            continue
+
+        if char == '"':
+            in_string = True
+        elif char == "{":
+            depth += 1
+        elif char == "}":
+            depth -= 1
+            if depth == 0 and start is not None:
+                objects.append(text[start:index + 1])
+                start = None
+
+    if depth != 0 or in_string:
+        raise ValueError("OpenRouter response contains an incomplete JSON object")
+    if len(objects) != 1:
+        raise ValueError("OpenRouter response must contain exactly one JSON object")
 
     try:
-        return validate_payload(json.loads(text))
-    except json.JSONDecodeError as direct_error:
-        # Some free models add a short preamble despite the JSON-only prompt.
-        decoder = json.JSONDecoder()
-        for index, char in enumerate(text):
-            if char != "{":
-                continue
-            try:
-                payload, _ = decoder.raw_decode(text[index:])
-            except json.JSONDecodeError:
-                continue
-            return validate_payload(payload)
-        raise ValueError("OpenRouter response did not contain valid JSON") from direct_error
+        payload = json.loads(objects[0])
+    except json.JSONDecodeError as exc:
+        raise ValueError("OpenRouter response contains malformed JSON") from exc
+    return validate_payload(payload)
 
 
 def _llm_classifier() -> IntentClassifier:
@@ -229,6 +264,10 @@ def _llm_classifier() -> IntentClassifier:
         if provider == "ollama"
         else None
     )
+    intent_schema = IntentAnalysis.model_json_schema()
+    intent_schema["required"] = ["intent"]
+    intent_schema["additionalProperties"] = False
+    intent_schema_text = json.dumps(intent_schema, ensure_ascii=False)
     system = (
         "You classify food-ordering requests and extract fields into one JSON object. "
         "Use recommendation for suggestions, restaurant_search to find venues, "
@@ -244,10 +283,12 @@ def _llm_classifier() -> IntentClassifier:
         "order_place means the user is explicitly confirming a previously shown preview. "
         "Extract latitude, longitude and radius_km only when the user explicitly provides them. "
         "For recommendations, copy an explicit spending limit to max_total and describe "
-        "the requested food in dish_query. Return exactly one valid JSON object, with "
-        "a required intent field and no markdown or surrounding prose. "
-        "The exact JSON schema is: "
-        + json.dumps(IntentAnalysis.model_json_schema(), ensure_ascii=False)
+        "the requested food in dish_query. Return exactly one JSON object that matches "
+        "the schema. The intent field is required; omit optional fields that do not "
+        "apply. Do not use markdown or surrounding prose. A valid short example is "
+        '{"intent":"recommendation","dish_query":"vegetarian dinner","quantity":1}. '
+        "The JSON schema is: "
+        + intent_schema_text
     )
 
     def classify(
@@ -275,8 +316,26 @@ def _llm_classifier() -> IntentClassifier:
             ]
             if provider == "ollama":
                 return parser.invoke(messages)
-            response = model.invoke(messages)
-            return _parse_openrouter_intent_response(response)
+            try:
+                response = model.invoke(messages)
+                return _parse_openrouter_intent_response(response)
+            except (ValidationError, ValueError):
+                logger.warning(
+                    "OpenRouter response failed IntentAnalysis validation; retrying once provider=%s model=%s",
+                    provider,
+                    model_name,
+                )
+                retry_messages = messages + [
+                    (
+                        "system",
+                        "Retry the same classification. Return one complete JSON object "
+                        "only, with a valid required intent field, no extra fields, and "
+                        "no markdown. Match this schema exactly: "
+                        + intent_schema_text
+                        + ' Example: {"intent":"recommendation","quantity":1}.',
+                    )
+                ]
+                return _parse_openrouter_intent_response(model.invoke(retry_messages))
         except Exception as exc:
             status_code = getattr(exc, "status_code", None)
             error_name = type(exc).__name__.casefold()

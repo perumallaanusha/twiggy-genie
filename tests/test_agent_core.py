@@ -710,6 +710,19 @@ class AgentCoreContracts(unittest.TestCase):
         self.assertEqual(result.intent, "recommendation")
         self.assertEqual(result.quantity, 2)
 
+    def test_openrouter_json_parser_accepts_markdown_fenced_json(self):
+        result = _parse_openrouter_intent_response(
+            " \n```json\n{\"intent\":\"recommendation\",\"quantity\":2}\n``` \n"
+        )
+        self.assertEqual(result.intent, "recommendation")
+        self.assertEqual(result.quantity, 2)
+
+    def test_openrouter_json_parser_accepts_harmless_surrounding_text(self):
+        result = _parse_openrouter_intent_response(
+            'Classification result: {"intent":"cart_view"} End of response.'
+        )
+        self.assertEqual(result.intent, "cart_view")
+
     def test_openrouter_json_parser_rejects_invalid_json(self):
         with self.assertRaises(ValueError):
             _parse_openrouter_intent_response('{"intent": "recommendation",')
@@ -741,6 +754,46 @@ class AgentCoreContracts(unittest.TestCase):
         result = _parse_openrouter_intent_response('{"intent":"recommendation"}')
         self.assertEqual(result.quantity, 1)
         self.assertIsNone(result.dish_query)
+
+    def test_openrouter_json_parser_rejects_invalid_field_values(self):
+        with self.assertRaises(ValueError):
+            _parse_openrouter_intent_response(
+                '{"intent":"recommendation","quantity":0}'
+            )
+        with self.assertRaises(ValueError):
+            _parse_openrouter_intent_response(
+                '{"intent":"not-a-supported-intent"}'
+            )
+
+    def test_openrouter_retries_invalid_json_once_without_running_actions(self):
+        instances = []
+
+        class RetryModel:
+            def __init__(self, **kwargs):
+                self.calls = 0
+                instances.append(self)
+
+            def with_structured_output(self, schema, **kwargs):
+                raise AssertionError("OpenRouter must validate plain JSON responses")
+
+            def invoke(self, messages):
+                self.calls += 1
+                if self.calls == 1:
+                    return "```json\n{bad json}\n```"
+                return '{"intent":"recommendation","dish_query":"vegetarian dinner"}'
+
+        with patch.dict(
+            "os.environ",
+            {"TWIGGY_LLM_PROVIDER": "openrouter", "TWIGGY_LLM_API_KEY": "test-key"},
+            clear=True,
+        ):
+            with patch("langchain_openai.ChatOpenAI", RetryModel):
+                classifier = _llm_classifier()
+                result = classifier("recommend dinner", self.user)
+        self.assertEqual(len(instances), 1)
+        self.assertEqual(instances[0].calls, 2)
+        self.assertEqual(result.intent, "recommendation")
+        self.assertEqual(result.dish_query, "vegetarian dinner")
 
     def test_openrouter_requires_api_key(self):
         with patch.dict(

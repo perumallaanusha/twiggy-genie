@@ -372,6 +372,23 @@ def _parse_openrouter_intent_response(response: Any) -> IntentAnalysis:
     return validate_payload(payload)
 
 
+def _explicit_checkout_request(message: str) -> bool:
+    normalized = " ".join(message.casefold().split())
+    return bool(
+        re.search(r"\bcheckout\b|\bcheck out\b", normalized)
+        or re.search(
+            r"\b(?:preview|review)\b.{0,60}\b(?:order|cart|checkout)\b"
+            r"|\b(?:order|cart)\b.{0,40}\b(?:preview|review)\b",
+            normalized,
+        )
+        or re.search(
+            r"\b(?:place|submit|put in|make)\s+"
+            r"(?:(?:my|the|an?)\s+)?order\b",
+            normalized,
+        )
+    )
+
+
 def _deterministic_intent(
     message: str,
     user: User,
@@ -383,6 +400,9 @@ def _deterministic_intent(
         return IntentAnalysis(confirmed=decision, declined=not decision)
 
     normalized = " ".join(message.casefold().split())
+    if _explicit_checkout_request(message):
+        return IntentAnalysis(intent="order_preview")
+
     if re.fullmatch(
         r"(?:show|view|open|check) (?:my )?cart|what(?:'s| is) in my cart|cart",
         normalized,
@@ -1509,6 +1529,16 @@ def _run_action(state: AgentState) -> dict[str, Any]:
     if analysis.intent in {"order_preview", "order_place"}:
         current_cart = get_cart_details(db, user)
         if current_cart["item_count"] == 0:
+            if _explicit_checkout_request(message):
+                return {
+                    "response": (
+                        "Your cart is empty. Add items to your cart first, then ask me "
+                        "to preview checkout. No order has been placed."
+                    ),
+                    "results": [],
+                    "cart": current_cart,
+                    "needs_confirmation": False,
+                }
             requested_restaurant_id, restaurant_was_requested = _requested_restaurant_id(
                 db, analysis, user
             )
@@ -1659,7 +1689,10 @@ def build_agent(classifier: IntentClassifier | None = None):
             deterministic = _deterministic_intent(
                 state["message"], runtime["user"]
             )
-            if deterministic and deterministic.intent == "order_track":
+            if deterministic and deterministic.intent in {
+                "order_preview",
+                "order_track",
+            }:
                 return {"analysis": deterministic}
         return {
             "analysis": actual_classifier(

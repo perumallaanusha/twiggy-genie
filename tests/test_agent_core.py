@@ -1270,6 +1270,61 @@ class AgentCoreContracts(unittest.TestCase):
         self.assertIsNone(_deterministic_intent("order a paneer bowl", self.user))
         self.assertIsNone(_deterministic_intent("find something nice", self.user))
 
+    def test_explicit_checkout_phrasings_preview_the_authenticated_users_cart(self):
+        from backend.cart import add_item
+
+        add_item(self.db, self.user, self.safe.id, 1)
+
+        def unexpected_classifier(*args, **kwargs):
+            raise AssertionError("Clear checkout requests must bypass the classifier")
+
+        graph = build_agent(unexpected_classifier)
+        messages = (
+            "I want to place my order",
+            "Preview order",
+            "Preview my current cart for checkout",
+        )
+        for index, message in enumerate(messages):
+            with self.subTest(message=message):
+                result = invoke_agent(
+                    graph,
+                    message=message,
+                    db=self.db,
+                    user=self.user,
+                    session_id=f"checkout-preview-{index}",
+                )
+                self.assertEqual(result["intent"], "order_preview")
+                self.assertTrue(result["needs_confirmation"])
+                self.assertEqual(result["results"][0]["dish_id"], self.safe.id)
+                self.assertIn("subtotal", result["message"])
+                self.assertEqual(result["cart"]["item_count"], 1)
+                self.assertEqual(self.db.query(Order).count(), 0)
+
+        confirmations = self.db.query(OrderConfirmation).all()
+        self.assertEqual(len(confirmations), len(messages))
+        self.assertTrue(all(row.user_id == self.user.id for row in confirmations))
+        self.assertTrue(all(not row.used for row in confirmations))
+
+    def test_explicit_checkout_with_empty_cart_explains_without_recommending(self):
+        def unexpected_classifier(*args, **kwargs):
+            raise AssertionError("Clear checkout requests must bypass the classifier")
+
+        graph = build_agent(unexpected_classifier)
+        result = invoke_agent(
+            graph,
+            message="Preview my current cart for checkout",
+            db=self.db,
+            user=self.user,
+            session_id="empty-checkout-preview",
+        )
+
+        self.assertEqual(result["intent"], "order_preview")
+        self.assertIn("cart is empty", result["message"].lower())
+        self.assertEqual(result["results"], [])
+        self.assertFalse(result["needs_confirmation"])
+        self.assertEqual(self.db.query(OrderConfirmation).count(), 0)
+        self.assertEqual(self.db.query(Order).count(), 0)
+
     def test_openrouter_retry_exhaustion_still_fails_closed_for_ambiguous_request(self):
         instances = []
 

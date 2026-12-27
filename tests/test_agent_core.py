@@ -581,10 +581,32 @@ class AgentCoreContracts(unittest.TestCase):
         self.assertIn("was cancelled", cancelled["message"])
         self.assertEqual(self.db.query(Order).filter_by(id=order.id).one().status, "CANCELLED")
 
-    def test_paid_cloud_provider_is_rejected(self):
+    def test_unsupported_provider_is_rejected(self):
         with patch.dict("os.environ", {"TWIGGY_LLM_PROVIDER": "openai"}):
             with self.assertRaises(AgentConfigurationError):
                 build_agent()
+
+    def test_ollama_is_the_default_provider(self):
+        captured = {}
+
+        class FakeModel:
+            def __init__(self, **kwargs):
+                captured.update(kwargs)
+
+            def with_structured_output(self, schema, **kwargs):
+                captured["schema"] = schema
+                captured["structured_output_options"] = kwargs
+                return self
+
+        with patch.dict("os.environ", {}, clear=True):
+            with patch("langchain_openai.ChatOpenAI", FakeModel):
+                classifier = _llm_classifier()
+        self.assertTrue(callable(classifier))
+        self.assertEqual(captured["base_url"], "http://localhost:11434/v1")
+        self.assertEqual(captured["api_key"], "ollama")
+        self.assertEqual(captured["model"], "llama3.2:3b")
+        self.assertEqual(captured["extra_body"]["options"]["num_ctx"], 1024)
+        self.assertIs(captured["schema"], IntentAnalysis)
 
     def test_ollama_classifier_uses_local_model_url_and_placeholder_key(self):
         captured = {}
@@ -614,6 +636,49 @@ class AgentCoreContracts(unittest.TestCase):
         self.assertEqual(captured["model"], "llama3.2:3b")
         self.assertEqual(captured["extra_body"]["options"]["num_ctx"], 1024)
 
+    def test_openrouter_classifier_uses_env_and_omits_ollama_options(self):
+        captured = {}
+
+        class FakeModel:
+            def __init__(self, **kwargs):
+                captured.update(kwargs)
+
+            def with_structured_output(self, schema, **kwargs):
+                captured["schema"] = schema
+                captured["structured_output_options"] = kwargs
+                return self
+
+        with patch.dict(
+            "os.environ",
+            {
+                "TWIGGY_LLM_PROVIDER": "openrouter",
+                "TWIGGY_LLM_BASE_URL": "https://openrouter.example/api/v1",
+                "TWIGGY_LLM_API_KEY": "test-openrouter-key",
+                "TWIGGY_LLM_MODEL": "test/provider-model",
+                "TWIGGY_LLM_TIMEOUT": "42",
+                "TWIGGY_LLM_CONTEXT_LENGTH": "8192",
+            },
+            clear=True,
+        ):
+            with patch("langchain_openai.ChatOpenAI", FakeModel):
+                classifier = _llm_classifier()
+        self.assertTrue(callable(classifier))
+        self.assertEqual(captured["base_url"], "https://openrouter.example/api/v1")
+        self.assertEqual(captured["api_key"], "test-openrouter-key")
+        self.assertEqual(captured["model"], "test/provider-model")
+        self.assertEqual(captured["timeout"], 42)
+        self.assertNotIn("extra_body", captured)
+        self.assertIs(captured["schema"], IntentAnalysis)
+
+    def test_openrouter_requires_api_key(self):
+        with patch.dict(
+            "os.environ", {"TWIGGY_LLM_PROVIDER": "openrouter"}, clear=True
+        ):
+            with self.assertRaisesRegex(
+                AgentConfigurationError, "TWIGGY_LLM_API_KEY.*openrouter"
+            ):
+                _llm_classifier()
+
     def test_ollama_connection_failure_is_reported_clearly(self):
         class BrokenModel:
             def __init__(self, **kwargs):
@@ -629,6 +694,32 @@ class AgentCoreContracts(unittest.TestCase):
             with patch("langchain_openai.ChatOpenAI", BrokenModel):
                 classifier = _llm_classifier()
                 with self.assertRaises(AgentProviderUnavailable):
+                    classifier("recommend dinner", self.user)
+
+    def test_openrouter_connection_failure_names_openrouter(self):
+        class BrokenModel:
+            def __init__(self, **kwargs):
+                pass
+
+            def with_structured_output(self, schema, **kwargs):
+                return self
+
+            def invoke(self, messages):
+                raise ConnectionError("cloud service is down")
+
+        with patch.dict(
+            "os.environ",
+            {
+                "TWIGGY_LLM_PROVIDER": "openrouter",
+                "TWIGGY_LLM_API_KEY": "test-openrouter-key",
+            },
+            clear=True,
+        ):
+            with patch("langchain_openai.ChatOpenAI", BrokenModel):
+                classifier = _llm_classifier()
+                with self.assertRaisesRegex(
+                    AgentProviderUnavailable, "Could not reach OpenRouter"
+                ):
                     classifier("recommend dinner", self.user)
 
     def test_agent_passes_browser_location_to_restaurant_search(self):

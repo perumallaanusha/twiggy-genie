@@ -118,9 +118,9 @@ class AgentInferenceError(RuntimeError):
 
 def _llm_classifier() -> IntentClassifier:
     provider = os.getenv("TWIGGY_LLM_PROVIDER", "ollama").strip().casefold()
-    if provider != "ollama":
+    if provider not in {"ollama", "openrouter"}:
         raise AgentConfigurationError(
-            "TWIGGY_LLM_PROVIDER must be 'ollama'; paid cloud providers are disabled."
+            "TWIGGY_LLM_PROVIDER must be either 'ollama' or 'openrouter'."
         )
 
     try:
@@ -130,29 +130,51 @@ def _llm_classifier() -> IntentClassifier:
             "Install the agent dependencies from requirements.txt."
         ) from exc
 
-    model_name = os.getenv("TWIGGY_LLM_MODEL", "llama3.2:3b").strip() or "llama3.2:3b"
+    defaults = {
+        "ollama": {
+            "model": "llama3.2:3b",
+            "base_url": "http://localhost:11434/v1",
+        },
+        "openrouter": {
+            "model": "openai/gpt-4o-mini",
+            "base_url": "https://openrouter.ai/api/v1",
+        },
+    }
+    provider_label = "Ollama" if provider == "ollama" else "OpenRouter"
+    model_name = os.getenv("TWIGGY_LLM_MODEL", defaults[provider]["model"]).strip()
+    model_name = model_name or defaults[provider]["model"]
     base_url = os.getenv(
-        "TWIGGY_LLM_BASE_URL", "http://localhost:11434/v1"
-    ).strip().rstrip("/")
-    api_key = os.getenv("TWIGGY_LLM_API_KEY", "ollama").strip() or "ollama"
+        "TWIGGY_LLM_BASE_URL", defaults[provider]["base_url"]
+    ).strip().rstrip("/") or defaults[provider]["base_url"]
+    api_key = os.getenv("TWIGGY_LLM_API_KEY", "").strip()
+    if provider == "ollama":
+        api_key = api_key or "ollama"
+    elif not api_key:
+        raise AgentConfigurationError(
+            "TWIGGY_LLM_API_KEY is required when TWIGGY_LLM_PROVIDER=openrouter."
+        )
     try:
         timeout = float(os.getenv("TWIGGY_LLM_TIMEOUT", "180"))
     except ValueError:
         timeout = 180.0
-    try:
-        context_length = int(os.getenv("TWIGGY_LLM_CONTEXT_LENGTH", "1024"))
-    except ValueError:
-        context_length = 1024
-    context_length = min(max(context_length, 512), 8192)
+    model_options = {
+        "model": model_name,
+        "base_url": base_url,
+        "api_key": api_key,
+        "temperature": 0,
+        "max_tokens": 256,
+        "timeout": timeout,
+        "max_retries": 0,
+    }
+    if provider == "ollama":
+        try:
+            context_length = int(os.getenv("TWIGGY_LLM_CONTEXT_LENGTH", "1024"))
+        except ValueError:
+            context_length = 1024
+        context_length = min(max(context_length, 512), 8192)
+        model_options["extra_body"] = {"options": {"num_ctx": context_length}}
     model = ChatOpenAI(
-        model=model_name,
-        base_url=base_url,
-        api_key=api_key,
-        temperature=0,
-        max_tokens=256,
-        timeout=timeout,
-        max_retries=0,
-        extra_body={"options": {"num_ctx": context_length}},
+        **model_options,
     )
     parser = model.with_structured_output(IntentAnalysis, method="json_mode")
     system = (
@@ -201,24 +223,51 @@ def _llm_classifier() -> IntentClassifier:
             status_code = getattr(exc, "status_code", None)
             error_name = type(exc).__name__.casefold()
             error_text = str(exc).casefold()
+            if status_code in {401, 403}:
+                if provider == "openrouter":
+                    message = (
+                        "OpenRouter rejected the API credentials or account access. "
+                        "Check TWIGGY_LLM_API_KEY and the account's model access."
+                    )
+                else:
+                    message = (
+                        f"Ollama rejected the request at {base_url}. "
+                        "Check the local endpoint configuration."
+                    )
+                raise AgentProviderUnavailable(message) from exc
+            if status_code == 429 and provider == "openrouter":
+                raise AgentProviderUnavailable(
+                    "OpenRouter rate limit or account quota was reached. Check the account usage and try again later."
+                ) from exc
             if status_code == 404 and ("model" in error_text or "not found" in error_text):
+                if provider == "ollama":
+                    message = (
+                        f"Ollama model '{model_name}' is unavailable. "
+                        f"Pull it with `ollama pull {model_name}`."
+                    )
+                else:
+                    message = (
+                        f"OpenRouter model '{model_name}' is unavailable or not enabled "
+                        "for this API key. Check the model ID and account access."
+                    )
                 raise AgentModelUnavailable(
-                    f"Ollama model '{model_name}' is unavailable. Pull it with `ollama pull {model_name}`."
+                    message
                 ) from exc
             if any(phrase in error_text for phrase in ("out of memory", "out-of-memory", "failed to allocate")):
-                raise AgentProviderUnavailable(
-                    "Ollama ran out of memory while loading the model. Close other memory-heavy apps or lower TWIGGY_LLM_CONTEXT_LENGTH."
-                ) from exc
+                if provider == "ollama":
+                    raise AgentProviderUnavailable(
+                        "Ollama ran out of memory while loading the model. Close other memory-heavy apps or lower TWIGGY_LLM_CONTEXT_LENGTH."
+                    ) from exc
             if "timeout" in error_name:
                 raise AgentInferenceError(
-                    f"Ollama did not finish within {timeout:g} seconds. Try again after the model is warm, or increase TWIGGY_LLM_TIMEOUT."
+                    f"{provider_label} did not finish within {timeout:g} seconds. Check provider availability or increase TWIGGY_LLM_TIMEOUT."
                 ) from exc
             if any(word in error_name for word in ("connection", "connecterror")):
                 raise AgentProviderUnavailable(
-                    f"Could not reach Ollama at {base_url}. Start Ollama and try again."
+                    f"Could not reach {provider_label} at {base_url}. Check the provider URL and network connection."
                 ) from exc
             raise AgentInferenceError(
-                "Ollama could not return a valid structured response. Check the model and try again."
+                f"{provider_label} could not return a valid structured response. Check the model and provider configuration."
             ) from exc
 
     return classify

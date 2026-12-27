@@ -44,6 +44,23 @@ The local model endpoint defaults to `http://localhost:11434/v1`. The
 OpenAI-compatible HTTP client; it is not sent to a paid OpenAI service. The
 application does not read `OPENAI_API_KEY`.
 
+### Render cloud LLM configuration
+
+For a Render deployment using OpenRouter, add these environment variables in
+the Render service dashboard. Store the real key as a secret there; do not put
+it in `.env.example` or commit it:
+
+```text
+TWIGGY_LLM_PROVIDER=openrouter
+TWIGGY_LLM_MODEL=openai/gpt-4o-mini
+TWIGGY_LLM_BASE_URL=https://openrouter.ai/api/v1
+TWIGGY_LLM_API_KEY=<your OpenRouter API key>
+TWIGGY_LLM_TIMEOUT=60
+```
+
+`TWIGGY_LLM_CONTEXT_LENGTH` applies only to Ollama and should be omitted for
+OpenRouter. Local development remains on Ollama by default.
+
 ### Database safety
 
 The default database remains `sqlite:///./twiggy_genie.db`. The application

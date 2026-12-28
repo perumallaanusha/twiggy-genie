@@ -5,6 +5,16 @@ SQLAlchemy commerce backend. The LangGraph agent classifies natural-language
 requests, searches real restaurant and menu data, ranks safe recommendations,
 and uses the existing cart and order functions for mutations.
 
+## 🚀 Live Demo
+
+**Try Twiggy Genie here:**
+
+🌐 [Launch Twiggy Genie – Live Application](https://twiggy-genie-1b1j.onrender.com/app/)
+
+💻 [GitHub Repository](https://github.com/perumallaanusha/twiggy-genie)
+
+> Note: The application is hosted on Render's free instance, so the first request after inactivity may take some time to load.
+
 ## Features
 
 - Account signup/login with bearer-token authentication.
